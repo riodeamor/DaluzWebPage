@@ -17,12 +17,11 @@ const fields: Record<ManualKind, Field[]> = {
   policy: [{ key: "default_dispatch_point_id", label: "Origen predeterminado para pedidos nuevos", type: "select", options: "points" }, { key: "packaging_weight_g", label: "Embalaje adicional por pedido (g, confirmado)", type: "number" }, { key: "enabled", label: "Habilitar modelo manual", type: "checkbox" }, { key: "free_shipping_enabled", label: "Activar beneficio de envío gratis", type: "checkbox" }, { key: "free_shipping_threshold_ars", label: "Envío gratis desde (ARS, inclusive)", type: "number" }],
 };
 const names: Record<ManualKind, string> = { points: "Puntos de despacho", regions: "Zonas de envío", services: "Servicios", rates: "Tarifas de envío", weights: "Pesos por producto", policy: "Política y embalaje" };
-const createLabels = { points: "Nuevo punto de despacho", regions: "Nueva zona de envío", services: "Nuevo servicio", rates: "Nueva tarifa", weights: "Nuevo peso" };
 function blank(kind: ManualKind): Record<string, unknown> {
   return Object.fromEntries(fields[kind].map(f => [f.key, f.type === "checkbox" ? false : f.type === "coverage" ? [] : f.key === "modality" ? "domicile" : f.key === "free_shipping_threshold_ars" ? 90000 : null]));
 }
-function Form({ kind, row, data, saved, cancel }: { kind: ManualKind; row?: Row; data: Data; saved: () => Promise<void>; cancel?: () => void }) {
-  const [draft, setDraft] = useState<Record<string, unknown>>(() => row ? Object.fromEntries(fields[kind].map(f => [f.key, row[f.key] ?? null])) : blank(kind));
+function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; row?: Row; defaults?: Record<string, unknown>; data: Data; saved: () => Promise<void>; cancel?: () => void }) {
+  const [draft, setDraft] = useState<Record<string, unknown>>(() => row ? Object.fromEntries(fields[kind].map(f => [f.key, row[f.key] ?? null])) : { ...blank(kind), ...defaults });
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const change = (key: string, value: unknown) => setDraft(previous => ({ ...previous, [key]: value,
     ...(kind === "rates" && ["rate_ars", "weight_from_g", "weight_to_g", "service_id"].includes(key)
@@ -60,16 +59,94 @@ function Form({ kind, row, data, saved, cancel }: { kind: ManualKind; row?: Row;
   </form>;
 }
 export default function ManualShippingManager() {
-  const [data, setData] = useState<Data>({}), [kind, setKind] = useState<ManualKind>("regions"), [creating, setCreating] = useState(false), [error, setError] = useState("");
-  const load = async () => { const response = await fetch("/api/admin/system/shipping/manual", { cache: "no-store" }); const result = await response.json(); if (!response.ok) throw new Error(result.error); setData(result); };
-  useEffect(() => { void load().catch(e => setError(e.message)); }, []);
-  return <section className="space-y-4"><h2 className="text-lg font-semibold">Zonas, servicios y tarifas de envío</h2>
-    <p>Creá una zona con su provincia, localidad o rango de códigos postales. Vinculá la zona a un servicio y cargá su tarifa.</p>
-    {error && <p role="alert">{error}</p>}<nav className="flex flex-wrap gap-2">{(Object.keys(manualSchemas) as ManualKind[]).map(k => <Button type="button" variant={kind === k ? "default" : "outline"} key={k} onClick={() => { setKind(k); setCreating(false); if (k === "services") void load().catch(e => setError(e.message)); }}>{names[k]}</Button>)}</nav>
-    {!data.policy && !error && <p role="status">Cargando configuración de envíos…</p>}
-    {data.policy && kind !== "policy" && !creating && <Button type="button" onClick={() => setCreating(true)}>{createLabels[kind]}</Button>}
-    {data.policy && !creating && !data[kind]?.length && <p>Todavía no hay registros en esta sección.</p>}
-    {creating && <Form key={`new-${kind}`} kind={kind} data={data} saved={load} cancel={() => setCreating(false)} />}
-    {(data[kind] || []).map(row => <Form key={`${kind}-${row.id}-${row.version}`} kind={kind} row={row} data={data} saved={load} />)}
+  const [data, setData] = useState<Data>({});
+  const [selectedId, setSelectedId] = useState<string | boolean>();
+  const [creatingZone, setCreatingZone] = useState(false);
+  const [creatingService, setCreatingService] = useState(false);
+  const [editingService, setEditingService] = useState<string | boolean>();
+  const [creatingRate, setCreatingRate] = useState<string | boolean>();
+  const [editingRate, setEditingRate] = useState<string | boolean>();
+  const [creatingPoint, setCreatingPoint] = useState(false);
+  const [creatingWeight, setCreatingWeight] = useState(false);
+  const [error, setError] = useState("");
+  const load = async () => {
+    const response = await fetch("/api/admin/system/shipping/manual", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    setData(result);
+    setError("");
+  };
+  const refresh = () => { void load().catch(e => setError(e.message)); };
+  useEffect(refresh, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const zones = [...(data.regions || [])].sort((a, b) => (a.name || "").localeCompare(b.name || "", "es"));
+  const zone = zones.find(item => item.id === selectedId);
+  const services = (data.services || []).filter(item => item.region_id === zone?.id);
+  const scopedData = { ...data, regions: zone ? [zone] : [], services };
+
+  return <section className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-xl font-semibold">Zonas de envío</h2>
+      {data.regions && <Button type="button" onClick={() => { setSelectedId(undefined); setCreatingZone(true); }}>Nueva zona de envío</Button>}
+    </div>
+    {error && <div role="alert"><p>{error}</p><Button type="button" variant="outline" onClick={refresh}>Reintentar</Button></div>}
+    {!data.regions && !error && <p role="status">Cargando zonas…</p>}
+    {data.regions && !zones.length && <p>Todavía no hay zonas guardadas.</p>}
+    {zones.length > 0 && <ul className="divide-y rounded border">
+      {zones.map(item => <li key={String(item.id)} className="flex flex-wrap items-center justify-between gap-3 p-3">
+        <div>
+          <p className="font-semibold">{item.name}</p>
+          <p className="text-sm">{((item.coverage || []) as Coverage[]).map(rule => [
+            rule.province, rule.city,
+            rule.postal_from === null ? null : rule.postal_from === rule.postal_to
+              ? "CP " + String(rule.postal_from).padStart(4, "0")
+              : "CP " + String(rule.postal_from).padStart(4, "0") + " a " + String(rule.postal_to).padStart(4, "0"),
+          ].filter(Boolean).join(" · ")).join("; ") || "Cobertura pendiente"}</p>
+          <p className="text-sm">{item.is_active ? "Activa" : "Borrador"} · {(data.services || []).filter(service => service.region_id === item.id).length} servicios</p>
+        </div>
+        <Button type="button" variant="outline" aria-expanded={selectedId === item.id} onClick={() => {
+          setCreatingZone(false);
+          setSelectedId(selectedId === item.id ? undefined : item.id);
+          setCreatingService(false); setEditingService(undefined); setCreatingRate(undefined); setEditingRate(undefined);
+          refresh();
+        }}>{selectedId === item.id ? "Cerrar" : "Editar zona"}</Button>
+      </li>)}
+    </ul>}
+    {creatingZone && <Form kind="regions" data={data} saved={load} cancel={() => setCreatingZone(false)} />}
+    {zone && <section className="space-y-4" aria-label={zone.name}>
+      <Form key={String(zone.id) + "-" + zone.version} kind="regions" row={zone} data={data} saved={load} />
+      <div className="flex flex-wrap items-center gap-3"><h3 className="font-semibold">Servicios y tarifas de {zone.name}</h3>
+        {!creatingService && <Button type="button" onClick={() => setCreatingService(true)}>Nuevo servicio</Button>}
+      </div>
+      {creatingService && <Form kind="services" defaults={{ region_id: zone.id }} data={scopedData} saved={load} cancel={() => setCreatingService(false)} />}
+      {services.map(service => {
+        const rates = (data.rates || []).filter(rate => rate.service_id === service.id);
+        return <section key={String(service.id)} className="space-y-3 rounded border p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h4 className="font-semibold">{service.name}</h4>
+            <Button type="button" variant="outline" onClick={() => setEditingService(editingService === service.id ? undefined : service.id)}>{editingService === service.id ? "Cerrar edición" : "Editar servicio"}</Button>
+            <Button type="button" onClick={() => setCreatingRate(service.id)}>Nueva tarifa</Button>
+          </div>
+          {editingService === service.id && <Form key={service.version} kind="services" row={service} data={scopedData} saved={load} cancel={() => setEditingService(undefined)} />}
+          {creatingRate === service.id && <Form kind="rates" defaults={{ service_id: service.id }} data={{ ...scopedData, services: [service] }} saved={load} cancel={() => setCreatingRate(undefined)} />}
+          {rates.map(rate => <div key={String(rate.id)} className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{rate.rate_ars == null ? "Precio pendiente" : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(Number(rate.rate_ars))} · {String(rate.weight_from_g ?? "—")} a {String(rate.weight_to_g ?? "—")} g · {rate.is_active ? "Activa" : "Borrador"}</span>
+              <Button type="button" variant="outline" onClick={() => setEditingRate(editingRate === rate.id ? undefined : rate.id)}>{editingRate === rate.id ? "Cerrar edición" : "Editar tarifa"}</Button>
+            </div>
+            {editingRate === rate.id && <Form key={rate.version} kind="rates" row={rate} data={scopedData} saved={load} cancel={() => setEditingRate(undefined)} />}
+          </div>)}
+        </section>;
+      })}
+    </section>}
+    {data.policy && <details className="space-y-3 rounded border p-4">
+      <summary className="cursor-pointer font-medium">Origen, pesos y política de envíos</summary>
+      <Button type="button" variant="outline" onClick={() => setCreatingPoint(!creatingPoint)}>Nuevo punto de despacho</Button>
+      {creatingPoint && <Form kind="points" data={data} saved={load} cancel={() => setCreatingPoint(false)} />}
+      {(data.points || []).map(row => <Form key={String(row.id) + "-" + row.version} kind="points" row={row} data={data} saved={load} />)}
+      <Button type="button" variant="outline" onClick={() => setCreatingWeight(!creatingWeight)}>Nuevo peso por producto</Button>
+      {creatingWeight && <Form kind="weights" data={data} saved={load} cancel={() => setCreatingWeight(false)} />}
+      {(data.weights || []).map(row => <Form key={String(row.id) + "-" + row.version} kind="weights" row={row} data={data} saved={load} />)}
+      {data.policy.map(row => <Form key={row.version} kind="policy" row={row} data={data} saved={load} />)}
+    </details>}
   </section>;
 }
