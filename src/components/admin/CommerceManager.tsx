@@ -9,11 +9,11 @@ import { Label } from "@/components/ui/label";
 type Entry = { id?: string; kind: "general" | "free_shipping"; code: string; type: string; value: number; minimum_purchase: number; expires_at: string | null; usage_limit: number | null; combinable_con_transferencia: boolean; message: string; link: string | null; sort_order: number; is_active: boolean };
 const empty: Entry = { kind:"general", code: "", type: "percent", value: 10, minimum_purchase: 0, expires_at: null, usage_limit: null, combinable_con_transferencia: true, message: "", link: null, sort_order: 0, is_active: false };
 export default function CommerceManager({ kind }: { kind: "cupones" | "announcements" }) {
-  const [items, setItems] = useState<Entry[]>([]), [form, setForm] = useState<Entry>({ ...empty, is_active:kind === "cupones" });
+  const [items, setItems] = useState<Entry[]>([]), [form, setForm] = useState<Entry>({ ...empty });
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false);
   const [success, setSuccess] = useState("");
   const endpoint = `/api/admin/${kind}`, coupon = kind === "cupones";
-  const resetForm = () => setForm({ ...empty, is_active: coupon });
+  const resetForm = () => setForm({ ...empty });
   const load = async () => {
     const response = await fetch(endpoint, { cache: "no-store" });
     const data = await response.json();
