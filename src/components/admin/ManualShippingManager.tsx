@@ -20,6 +20,64 @@ const names: Record<ManualKind, string> = { points: "Puntos de despacho", region
 function blank(kind: ManualKind): Record<string, unknown> {
   return Object.fromEntries(fields[kind].map(f => [f.key, f.type === "checkbox" ? false : f.type === "coverage" ? [] : f.key === "modality" ? "domicile" : f.key === "free_shipping_threshold_ars" ? 90000 : null]));
 }
+type PlaceSuggestion = { id: string; province: string; city: string | null };
+
+function CoverageSearch({ onSelect }: { onSelect: (place: PlaceSuggestion) => void }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<PlaceSuggestion[]>([]);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    const name = query.trim();
+    if (name.length < 3) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setStatus("Buscando…");
+      try {
+        const search = async (entity: string, fields: string) => {
+          const params = new URLSearchParams({ nombre: name, campos: fields, max: "6" });
+          const response = await fetch(`https://apis.datos.gob.ar/georef/api/${entity}?${params}`, { signal: controller.signal });
+          if (!response.ok) throw new Error("Georef");
+          return response.json();
+        };
+        const [provinceData, cityData] = await Promise.all([
+          search("provincias", "id,nombre"),
+          search("localidades", "id,nombre,provincia"),
+        ]);
+        if (controller.signal.aborted) return;
+        const provinces = provinceData.provincias as { id: string; nombre: string }[];
+        const cities = cityData.localidades as { id: string; nombre: string; provincia: { nombre: string } }[];
+        const suggestions = [
+          ...provinces.map(place => ({ id: `province-${place.id}`, province: place.nombre, city: null })),
+          ...cities.map(place => ({ id: place.id, province: place.provincia.nombre, city: place.nombre })),
+        ];
+        setResults(suggestions);
+        setStatus(suggestions.length ? "" : "Sin coincidencias. Podés ingresar los datos manualmente.");
+      } catch {
+        if (!controller.signal.aborted) setStatus("La búsqueda no está disponible. Podés ingresar los datos manualmente.");
+      }
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query]);
+
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    setResults([]);
+    setStatus("");
+  };
+  return <div className="space-y-2">
+    <label className="block">Buscar provincia o localidad
+      <Input type="search" value={query} onChange={e => changeQuery(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Ej. San Martín de los Andes" />
+    </label>
+    {status && <p role="status" className="text-sm">{status}</p>}
+    {results.length > 0 && <ul className="divide-y rounded border">
+      {results.map(place => <li key={place.id}><button className="w-full p-2 text-left hover:bg-muted focus-visible:outline" type="button" onClick={() => { onSelect(place); changeQuery(""); }}>
+        {place.city ? `${place.city}, ${place.province}` : `${place.province} (provincia)`}
+      </button></li>)}
+    </ul>}
+  </div>;
+}
+
 function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; row?: Row; defaults?: Record<string, unknown>; data: Data; saved: () => Promise<void>; cancel?: () => void }) {
   const [draft, setDraft] = useState<Record<string, unknown>>(() => row ? Object.fromEntries(fields[kind].map(f => [f.key, row[f.key] ?? null])) : { ...blank(kind), ...defaults });
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
@@ -44,7 +102,14 @@ function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; 
       const options: Row[] = field.options === "variants" ? ((data.products?.find(p => p.id === draft.product_id)?.product_variants || []) as Row[]).map(v => ({ ...v, name: String(v.title) })) : data[field.options || ""] || [];
       if (field.type === "coverage") {
         const rules = (draft.coverage || []) as Coverage[];
-        return <div key={field.key}><p>Provincia y localidad/rango postal se combinan. La localidad tiene prioridad sobre la provincia. Los límites postales son inclusivos.</p>{rules.map((rule, i) => <div className="grid gap-2 sm:grid-cols-2" key={i}>
+        return <div key={field.key} className="space-y-3">
+          {rules.length < 100 && <CoverageSearch onSelect={place => {
+            const suggested = { province: place.province, city: place.city, postal_from: null, postal_to: null };
+            const emptyRule = rules.findIndex(rule => Object.values(rule).every(value => value === null));
+            change("coverage", emptyRule < 0 ? [...rules, suggested] : rules.map((rule, index) => index === emptyRule ? suggested : rule));
+          }} />}
+          <p className="text-sm">Podés editar la provincia y localidad sugeridas. Si necesitás limitar la cobertura por código postal, completá ambos límites.</p>
+          {rules.map((rule, i) => <div className="grid gap-2 sm:grid-cols-2" key={i}>
           {(["province", "city", "postal_from", "postal_to"] as const).map(key => <label key={key}>{({ province: "Provincia", city: "Localidad", postal_from: "CP desde", postal_to: "CP hasta" })[key]}<Input aria-label={`${key} cobertura ${i + 1}`} value={rule[key] ?? ""} type={key.startsWith("postal") ? "number" : "text"} onChange={e => change("coverage", rules.map((r, index) => index === i ? { ...r, [key]: e.target.value === "" ? null : key.startsWith("postal") ? Number(e.target.value) : e.target.value } : r))} /></label>)}
           <Button type="button" variant="outline" onClick={() => change("coverage", rules.filter((_, index) => index !== i))}>Quitar cobertura {i + 1}</Button>
         </div>)}<Button type="button" disabled={rules.length >= 100} onClick={() => change("coverage", [...rules, { province: null, city: null, postal_from: null, postal_to: null }])}>Agregar cobertura</Button></div>;
