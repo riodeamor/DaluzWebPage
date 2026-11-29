@@ -16,7 +16,8 @@ const fields: Record<ManualKind, Field[]> = {
   weights: [{ key: "product_id", label: "Producto", type: "select", options: "products" }, { key: "variant_id", label: "Variante (si corresponde)", type: "select", options: "variants" }, { key: "weight_g", label: "Peso nuevo confirmado por unidad (g)", type: "number" }, active],
   policy: [{ key: "default_dispatch_point_id", label: "Origen predeterminado para pedidos nuevos", type: "select", options: "points" }, { key: "packaging_weight_g", label: "Embalaje adicional por pedido (g, confirmado)", type: "number" }, { key: "enabled", label: "Habilitar modelo manual", type: "checkbox" }, { key: "free_shipping_enabled", label: "Activar beneficio de envío gratis", type: "checkbox" }, { key: "free_shipping_threshold_ars", label: "Envío gratis desde (ARS, inclusive)", type: "number" }],
 };
-const names: Record<ManualKind, string> = { points: "Puntos de despacho", regions: "Regiones", services: "Servicios", rates: "Tarifas manuales por peso", weights: "Pesos nuevos en gramos", policy: "Política y embalaje" };
+const names: Record<ManualKind, string> = { points: "Puntos de despacho", regions: "Zonas de envío", services: "Servicios", rates: "Tarifas de envío", weights: "Pesos por producto", policy: "Política y embalaje" };
+const createLabels = { points: "Nuevo punto de despacho", regions: "Nueva zona de envío", services: "Nuevo servicio", rates: "Nueva tarifa", weights: "Nuevo peso" };
 function blank(kind: ManualKind): Record<string, unknown> {
   return Object.fromEntries(fields[kind].map(f => [f.key, f.type === "checkbox" ? false : f.type === "coverage" ? [] : f.key === "modality" ? "domicile" : f.key === "free_shipping_threshold_ars" ? 90000 : null]));
 }
@@ -59,15 +60,15 @@ function Form({ kind, row, data, saved, cancel }: { kind: ManualKind; row?: Row;
   </form>;
 }
 export default function ManualShippingManager() {
-  const [data, setData] = useState<Data>({}), [kind, setKind] = useState<ManualKind>("points"), [creating, setCreating] = useState(false), [error, setError] = useState("");
+  const [data, setData] = useState<Data>({}), [kind, setKind] = useState<ManualKind>("regions"), [creating, setCreating] = useState(false), [error, setError] = useState("");
   const load = async () => { const response = await fetch("/api/admin/system/shipping/manual", { cache: "no-store" }); const result = await response.json(); if (!response.ok) throw new Error(result.error); setData(result); };
   useEffect(() => { void load().catch(e => setError(e.message)); }, []);
-  return <section className="space-y-4"><h2 className="text-lg font-semibold">Envíos manuales configurables</h2>
-    <p>Precios confirmados por vos como particular; no son cotizaciones en tiempo real. Argentina/Mendoza y sus tarifas antiguas se conservan.</p>
-    <p>Peso para tarifar = suma de pesos nuevos por unidad × cantidad + embalaje adicional confirmado por pedido. Sin pesos, embalaje, origen o tarifa válidos: coordinar envío. Este modelo inicial admite un paquete y embalaje fijo confirmado; pedidos que necesiten otra regla no deben habilitarse hasta definirla.</p>
-    <p>Preparación: punto completo activo → región en borrador con cobertura → servicio completo en borrador → tarifa confirmada activa → región activa → servicio activo → política. Ningún precio ni origen se elige automáticamente. Cambios posteriores sólo afectan cotizaciones nuevas; pedidos guardados conservan su snapshot y requieren revisión para cambios.</p>
+  return <section className="space-y-4"><h2 className="text-lg font-semibold">Zonas, servicios y tarifas de envío</h2>
+    <p>Creá una zona con su provincia, localidad o rango de códigos postales. Vinculá la zona a un servicio y cargá su tarifa.</p>
     {error && <p role="alert">{error}</p>}<nav className="flex flex-wrap gap-2">{(Object.keys(manualSchemas) as ManualKind[]).map(k => <Button type="button" variant={kind === k ? "default" : "outline"} key={k} onClick={() => { setKind(k); setCreating(false); }}>{names[k]}</Button>)}</nav>
-    {data.policy && kind !== "policy" && <Button type="button" onClick={() => setCreating(true)}>Nuevo borrador</Button>}
+    {!data.policy && !error && <p role="status">Cargando configuración de envíos…</p>}
+    {data.policy && kind !== "policy" && !creating && <Button type="button" onClick={() => setCreating(true)}>{createLabels[kind]}</Button>}
+    {data.policy && !creating && !data[kind]?.length && <p>Todavía no hay registros en esta sección.</p>}
     {creating && <Form key={`new-${kind}`} kind={kind} data={data} saved={load} cancel={() => setCreating(false)} />}
     {(data[kind] || []).map(row => <Form key={`${kind}-${row.id}-${row.version}`} kind={kind} row={row} data={data} saved={load} />)}
   </section>;
