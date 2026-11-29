@@ -13,11 +13,16 @@ export default function ZenAnnouncementBar() {
     let active = true;
     const load = async () => {
       try {
-        const [ar, cr] = await Promise.all([fetch("/api/public/announcements", { cache: "no-store" }), fetch("/api/public/shipping-policy", { cache: "no-store" })]);
-        if (!ar.ok || !cr.ok) throw new Error("Avisos no disponibles");
-        const [a, c] = await Promise.all([ar.json(), cr.json()]);
-        const amount = c.freeShippingThreshold;
-        if (active) { setNotices(a.announcements); setThreshold(typeof amount === "number" && Number.isFinite(amount) && amount >= 0 ? amount : null); }
+        const policy = fetch("/api/public/shipping-policy", { cache: "no-store" })
+          .then(response => response.ok ? response.json() : null)
+          .catch(() => null);
+        const response = await fetch("/api/public/announcements", { cache: "no-store" });
+        if (!response.ok) throw new Error("Avisos no disponibles");
+        const { announcements } = await response.json();
+        if (!active) return;
+        setNotices(announcements);
+        const amount = (await policy)?.freeShippingThreshold;
+        if (active) setThreshold(typeof amount === "number" && Number.isFinite(amount) && amount >= 0 ? amount : null);
       } catch { if (active) setNotices([]); }
     };
     void load();
@@ -26,6 +31,8 @@ export default function ZenAnnouncementBar() {
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", load); };
   }, []);
   const visibleNotices = notices.filter(notice => threshold !== null || (notice.kind !== "free_shipping" && !notice.message.includes("{{free_shipping_threshold}}")));
+  if (!visibleNotices.length) return null;
+  const rotating = visibleNotices.length > 1;
   const text = (notice: Notice) => notice.message.split("{{free_shipping_threshold}}").join( threshold === null ? "" : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(threshold));
 
   const group = (key: string) => (
@@ -33,7 +40,7 @@ export default function ZenAnnouncementBar() {
       {visibleNotices.map((notice) => (
         <span key={notice.id} className="zen-announcement-item">
           {notice.link ? <Link href={notice.link} tabIndex={key === "copy" ? -1 : 0}>{text(notice)}</Link> : text(notice)}
-          <span className="zen-announcement-separator" aria-hidden="true">•</span>
+          {rotating && <span className="zen-announcement-separator" aria-hidden="true">•</span>}
         </span>
       ))}
     </div>
@@ -41,7 +48,7 @@ export default function ZenAnnouncementBar() {
 
   return (
     <div
-      className="zen-announcement-bar"
+      className={`zen-announcement-bar ${rotating ? "" : "zen-announcement-single"}`}
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}
       onPointerCancel={() => setPressed(false)}
@@ -50,7 +57,7 @@ export default function ZenAnnouncementBar() {
     >
       <div className={`zen-announcement-track ${pressed ? "zen-announcement-paused" : ""}`}>
         {group("original")}
-        {group("copy")}
+        {rotating && group("copy")}
       </div>
       <style jsx>{`
         .zen-announcement-bar {
@@ -92,13 +99,31 @@ export default function ZenAnnouncementBar() {
           text-transform: uppercase;
           white-space: nowrap;
         }
+        .zen-announcement-single .zen-announcement-track {
+          width: 100%;
+          animation: none;
+        }
+        .zen-announcement-single .zen-announcement-group {
+          width: 100%;
+          min-width: 0;
+          justify-content: center;
+        }
+        .zen-announcement-single .zen-announcement-item {
+          flex: 0 1 auto;
+          white-space: normal;
+          text-align: center;
+          overflow-wrap: anywhere;
+        }
         .zen-announcement-separator { color: #7d1d2b; margin-inline: 2rem; }
         .zen-announcement-item a:hover { color: #7d1d2b; text-decoration: underline; }
         @keyframes zen-scroll {
           to { transform: translateX(-50%); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .zen-announcement-track { animation: none; }
+          .zen-announcement-track { width: 100%; animation: none; }
+          .zen-announcement-group { flex-wrap: wrap; min-width: 0; }
+          .zen-announcement-item { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
+          .zen-announcement-group[aria-hidden="true"] { display: none; }
         }
       `}</style>
     </div>
