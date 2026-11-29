@@ -1327,10 +1327,7 @@ export default function SystemAdministrationPage() {
 
         <TabsContent value="envios" className="space-y-6">
           <ManualShippingManager />
-          <details className="space-y-4 rounded border p-4">
-            <summary className="cursor-pointer font-medium">Transportistas y configuración anterior</summary>
-            <ShippingManager />
-          </details>
+          <ShippingManager carriersOnly />
         </TabsContent>
 
         <TabsContent value="seo" className="space-y-6">

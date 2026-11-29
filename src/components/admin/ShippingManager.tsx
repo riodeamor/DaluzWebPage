@@ -88,7 +88,7 @@ interface ShippingCarrier {
   is_active: boolean;
 }
 
-export default function ShippingManager() {
+export default function ShippingManager({ carriersOnly = false }: { carriersOnly?: boolean }) {
   const [zones, setZones] = useState<ShippingZone[]>([]);
   const [rates, setRates] = useState<ShippingRate[]>([]);
   const [carriers, setCarriers] = useState<ShippingCarrier[]>([]);
@@ -155,17 +155,17 @@ export default function ShippingManager() {
     try {
       setLoading(true);
       const [zonesRes, ratesRes, carriersRes] = await Promise.all([
-        fetch('/api/admin/system/shipping/zones'),
-        fetch('/api/admin/system/shipping/rates'),
+        carriersOnly ? null : fetch('/api/admin/system/shipping/zones'),
+        carriersOnly ? null : fetch('/api/admin/system/shipping/rates'),
         fetch('/api/admin/system/shipping/carriers')
       ]);
 
-      if (zonesRes.ok) {
+      if (zonesRes?.ok) {
         const zonesData = await zonesRes.json();
         setZones(zonesData.zones || []);
       }
 
-      if (ratesRes.ok) {
+      if (ratesRes?.ok) {
         const ratesData = await ratesRes.json();
         setRates(ratesData.rates || []);
       }
@@ -489,6 +489,7 @@ export default function ShippingManager() {
 
   return (
     <div className="space-y-6">
+      {!carriersOnly && <>
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold text-azul-profundo">Gestión de Envíos</h2>
@@ -669,6 +670,8 @@ export default function ShippingManager() {
           )}
         </CardContent>
       </Card>
+
+      </>}
 
       {/* Carriers Section */}
       <Card className="bg-admin-bg-secondary shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)]">

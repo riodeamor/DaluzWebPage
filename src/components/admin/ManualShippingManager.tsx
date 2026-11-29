@@ -65,7 +65,7 @@ export default function ManualShippingManager() {
   useEffect(() => { void load().catch(e => setError(e.message)); }, []);
   return <section className="space-y-4"><h2 className="text-lg font-semibold">Zonas, servicios y tarifas de envío</h2>
     <p>Creá una zona con su provincia, localidad o rango de códigos postales. Vinculá la zona a un servicio y cargá su tarifa.</p>
-    {error && <p role="alert">{error}</p>}<nav className="flex flex-wrap gap-2">{(Object.keys(manualSchemas) as ManualKind[]).map(k => <Button type="button" variant={kind === k ? "default" : "outline"} key={k} onClick={() => { setKind(k); setCreating(false); }}>{names[k]}</Button>)}</nav>
+    {error && <p role="alert">{error}</p>}<nav className="flex flex-wrap gap-2">{(Object.keys(manualSchemas) as ManualKind[]).map(k => <Button type="button" variant={kind === k ? "default" : "outline"} key={k} onClick={() => { setKind(k); setCreating(false); if (k === "services") void load().catch(e => setError(e.message)); }}>{names[k]}</Button>)}</nav>
     {!data.policy && !error && <p role="status">Cargando configuración de envíos…</p>}
     {data.policy && kind !== "policy" && !creating && <Button type="button" onClick={() => setCreating(true)}>{createLabels[kind]}</Button>}
     {data.policy && !creating && !data[kind]?.length && <p>Todavía no hay registros en esta sección.</p>}
