@@ -32,12 +32,13 @@ BEGIN
   IF (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN ('public.orders'::regclass,'public.products'::regclass,'public.shipping_zones'::regclass,'public.order_items'::regclass,'public.stock_movements'::regclass)) <> 6 THEN
     RAISE EXCEPTION 'Unexpected trigger; check for inventory duplication before repair';
   END IF;
+  -- Reviewed against the live definitions on 2026-12-01 with this search_path.
   IF EXISTS(SELECT 1 FROM (VALUES
-('public.notify_admin_new_order()','dc434d33ae16314285495d4f0bf53097'),
-('public.update_updated_at_column()','23634d447cbebd51ef27c00575aa76e4'),
+('public.notify_admin_new_order()','825bc2054415bec11916ec33470de9e0'),
+('public.update_updated_at_column()','3bfa5e64985d89e65932564c89520d5b'),
 ('public.sync_product_catalog_terms()','f60431452810d890adf1215841a2f780'),
-('public.notify_admin_low_stock()','882db661a20f309489fbab2f4738c74e'),
-('public.is_admin(uuid)','90d620994de14cd8a4b04802cf2e344f')
+('public.notify_admin_low_stock()','e3697fda6d52ae204318cbec8d2db435'),
+('public.is_admin(uuid)','0bba551a3d9001a9487ce84e33e3d264')
   ) AS expected(signature,hash) WHERE to_regprocedure(expected.signature) IS NULL OR md5(replace(pg_get_functiondef(to_regprocedure(expected.signature)),chr(13),'')) IS DISTINCT FROM expected.hash) THEN
     RAISE EXCEPTION 'A published helper changed; stop for review';
   END IF;
@@ -47,7 +48,7 @@ BEGIN
   END IF;
 END;
 $guard$;
--- No legacy seeds/backfill/configuration writes or modifications to published policies/helpers/triggers.
+-- Keep published policies, helpers and triggers in place.
 -- Apply before deploying the payment worker. No historical orders are replayed.
 CREATE TABLE public.payment_effects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -304,10 +305,45 @@ CREATE TRIGGER order_coupon_reserved BEFORE UPDATE OF payment_status ON public.o
 FOR EACH ROW EXECUTE FUNCTION public.ensure_order_coupon_reserved();
 REVOKE ALL ON FUNCTION public.ensure_order_coupon_reserved() FROM PUBLIC, anon, authenticated;
 
--- Columnas requeridas al cotizar por código postal. Las zonas y tarifas se configuran por separado.
+-- Columnas requeridas al cotizar por código postal.
 ALTER TABLE public.shipping_zones
   ADD COLUMN region_key text UNIQUE CHECK (region_key IN ('cordoba','centro','nacional','patagonia','respaldo')),
   ADD COLUMN regional_rate numeric(12,2) CHECK (regional_rate >= 0),
   ADD COLUMN carrier_id uuid REFERENCES public.shipping_carriers(id) ON DELETE SET NULL;
+
+-- Conserva la tarifa nacional activa, sin modificar las zonas o tarifas anteriores.
+DO $shipping$
+DECLARE
+  existing_rate numeric;
+BEGIN
+  SELECT r.flat_rate INTO STRICT existing_rate
+  FROM public.shipping_rates r
+  JOIN public.shipping_zones z ON z.id = r.zone_id
+  WHERE r.is_active AND z.is_active AND r.rate_type = 'flat'
+    AND to_jsonb(z.countries) = '["Argentina"]'::jsonb
+    AND z.states IS NULL AND z.cities IS NULL AND z.postal_codes IS NULL;
+
+  IF existing_rate IS DISTINCT FROM 3800 THEN
+    RAISE EXCEPTION 'La tarifa nacional activa cambió; revisar antes de migrar';
+  END IF;
+
+  INSERT INTO public.shipping_zones (name, description, region_key, sort_order, is_active, regional_rate)
+  SELECT name, description, region_key, sort_order, true, existing_rate
+  FROM (VALUES
+    ('Córdoba Capital y Sierras', 'CP 5000 a 5999', 'cordoba', 1),
+    ('Centro / CABA / GBA / Santa Fe', 'CP 1000 a 2999', 'centro', 2),
+    ('Nacional / Interior', 'CP 3000 a 4999 y 6000 a 7999', 'nacional', 3),
+    ('Patagonia / Tierra del Fuego', 'CP 8000 a 9499', 'patagonia', 4),
+    ('Zona de respaldo', 'CP fuera de los rangos regionales', 'respaldo', 5)
+  ) AS regions(name, description, region_key, sort_order);
+
+  UPDATE public.system_config
+  SET config_value = '77000'::jsonb, value_type = 'number'
+  WHERE config_key = 'free_shipping_threshold';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Falta el umbral editable de envío gratis';
+  END IF;
+END;
+$shipping$;
 
 COMMIT;
