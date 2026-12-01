@@ -25,7 +25,7 @@ interface ProductCardProps {
   id: string;
   slug?: string;
   name: string;
-  description: string;
+  description: string | null;
   infoFrontal?: string | null;
   price: number;
   originalPrice?: number;
@@ -174,7 +174,7 @@ export default function ProductCard({
   showReviews = false,
 }: ProductCardProps) {
   const productHref = `/productos/${slug || id}`;
-  const cardSummary = description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+/)[0]?.slice(0, 115) || "";
+  const cardSummary = (description ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+/)[0]?.slice(0, 115) || "";
 
   const [isHovered, setIsHovered] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
