@@ -20,7 +20,7 @@ export default function CommerceManager({ kind }: { kind: "cupones" | "announcem
     if (!response.ok) throw new Error(data.error || "No pudimos cargar los registros.");
     setItems(data.items); setLoaded(true);
   };
-  useEffect(() => { load().catch(e => setError(e.message)); }, [endpoint]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load().catch(e => setError(e instanceof TypeError ? "No se pudo conectar para cargar el listado. Recargá la página para volver a intentarlo." : e.message)); }, [endpoint]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async (entry: Entry, fromForm = true) => {
     setBusy(true); setError(""); setSuccess("");
     try {
@@ -36,7 +36,7 @@ export default function CommerceManager({ kind }: { kind: "cupones" | "announcem
       });
       if (fromForm) resetForm();
       setSuccess(coupon ? "Cupón guardado." : "Aviso guardado.");
-    } catch (e) { setError(e instanceof Error ? e.message : "No pudimos guardar."); }
+    } catch (e) { setError(e instanceof TypeError ? "No se pudo conectar para guardar. Verificá si el aviso aparece en el listado antes de volver a intentarlo." : e instanceof Error ? e.message : "No pudimos guardar."); }
     finally { setBusy(false); }
   };
   const remove = async (entry: Entry) => {
@@ -78,7 +78,13 @@ export default function CommerceManager({ kind }: { kind: "cupones" | "announcem
           <Switch id="coupon-combinable" checked={form.combinable_con_transferencia} onCheckedChange={value => setForm({ ...form, combinable_con_transferencia: value })} />
           <p>Si se desactiva, este cupón aplica sin descuento adicional por transferencia.</p>
         </> : <>
-          <Label>Tipo de aviso<select aria-label="Tipo de aviso" value={form.kind || "general"} onChange={e => setForm({...form,kind:e.target.value as "general" | "free_shipping"})}><option value="general">General</option><option value="free_shipping">Envío gratis (se oculta si el beneficio no está disponible)</option></select></Label>{field("Mensaje", "message")}<p>Usá {"{{free_shipping_threshold}}"} para mostrar el umbral de envío gratis actualizado.</p>{field("Enlace opcional", "link", "text", true)}{field("Orden de rotación", "sort_order", "number")}
+          <Label>Tipo de aviso<select aria-label="Tipo de aviso" value={form.kind || "general"} onChange={e => setForm({...form,kind:e.target.value as "general" | "free_shipping"})}><option value="general">General</option><option value="free_shipping">Envío gratis (se oculta si el beneficio no está disponible)</option></select></Label>{field("Mensaje", "message")}{form.kind === "free_shipping" && <div className="space-y-2">
+            <p className="text-sm">El monto se toma de Envíos. El aviso se muestra cuando el beneficio está disponible.</p>
+            <Button type="button" variant="outline" disabled={busy || form.message.includes("{{free_shipping_threshold}}")}
+              onClick={() => setForm(previous => ({ ...previous, message: [previous.message.trim(), "{{free_shipping_threshold}}"].filter(Boolean).join(" ") }))}>
+              Insertar monto de envío gratis
+            </Button>
+          </div>}{field("Enlace opcional", "link", "text", true)}{field("Orden de rotación", "sort_order", "number")}
         </>}
         <Label htmlFor="commerce-active">Activo</Label><Switch id="commerce-active" checked={form.is_active} onCheckedChange={value => setForm({ ...form, is_active: value })} />
         <Button type="submit" disabled={busy}>Guardar</Button>

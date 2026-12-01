@@ -13,7 +13,9 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
     const { data, error } = await db.from("coupons").select("*").eq("code", input.couponCode).single();
     if (error || !data) throw new QuoteError("Cupón no encontrado.");
     coupon = data as Coupon;
+    calculateQuote(items, coupon, false, {}, null, null);
     const { data: available, error: availabilityError } = await db.rpc("coupon_available", { p_coupon_id: coupon.id });
+    if (availabilityError?.code === "PGRST202") throw new QuoteError("Los cupones todavía no están disponibles para esta compra.");
     if (availabilityError) throw availabilityError;
     if (!available) throw new QuoteError("El cupón no está disponible o agotó sus usos.");
   }
