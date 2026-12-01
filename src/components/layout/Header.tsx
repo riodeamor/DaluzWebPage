@@ -242,7 +242,23 @@ export default function Header() {
   const categories = useStoreCategories();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, profile, signOut } = useAuthContext();
-  const { itemCount, toggleCart } = useCart();
+  const { itemCount, toggleCart, lastAdded, isOpen: cartOpen } = useCart();
+  const [dismissedAddition, setDismissedAddition] = useState(lastAdded);
+  useEffect(() => {
+    if (!lastAdded) return;
+    const timer = setTimeout(() => setDismissedAddition(lastAdded), 5500);
+    return () => clearTimeout(timer);
+  }, [lastAdded]);
+  const showAddition = lastAdded && lastAdded !== dismissedAddition && !cartOpen;
+  const cartConfirmation = showAddition && <div className="absolute right-0 top-full z-50 mt-2 flex w-64 max-w-[75vw] items-start gap-3 rounded-lg bg-[#FFF4E0] p-3 text-[#071337] shadow-lg">
+    <Image src={lastAdded.image} alt="" width={48} height={48} unoptimized className="h-12 w-12 rounded object-cover" />
+    <div className="min-w-0 flex-1 text-xs" role="status">
+      <p className="font-semibold">¡Agregado al carrito!</p>
+      <p className="break-words">{lastAdded.name}</p>
+      <p>{lastAdded.quantity} × {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(lastAdded.price)}</p>
+    </div>
+    <button type="button" aria-label="Cerrar confirmación" onClick={() => setDismissedAddition(lastAdded)}>×</button>
+  </div>;
   const { currentTheme, currentLine } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
@@ -620,7 +636,7 @@ export default function Header() {
 
             {/* User Menu / Auth Buttons - DESKTOP ONLY */}
             <div className="site-header-auth hidden xl:flex items-center gap-4">
-              <Button
+              <div className="relative"><Button
                 variant="ghost"
                 size="sm"
                 className="relative h-11 w-11 shrink-0 p-0 hover:bg-white/10"
@@ -637,7 +653,7 @@ export default function Header() {
                     {itemCount}
                   </Badge>
                 )}
-              </Button>
+              </Button>{cartConfirmation}</div>
 
               {user ? (
                 <DropdownMenu>
@@ -757,7 +773,7 @@ export default function Header() {
 
             {/* MOBILE/TABLET MENU */}
             <div className="flex xl:hidden items-center gap-4">
-              <Button
+              <div className="relative"><Button
                 variant="ghost"
                 size="sm"
                 className="relative h-11 w-11 shrink-0 p-0 hover:bg-white/10"
@@ -774,7 +790,7 @@ export default function Header() {
                     {itemCount}
                   </Badge>
                 )}
-              </Button>
+              </Button>{cartConfirmation}</div>
 
               <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                 <SheetTrigger asChild>

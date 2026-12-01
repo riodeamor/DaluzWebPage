@@ -33,6 +33,7 @@ interface CartState {
   total: number;
   itemCount: number;
   isOpen: boolean;
+  lastAdded?: CartItem;
 }
 
 type CartAction =
@@ -212,11 +213,14 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         });
       }
 
+      const added = newItems.find(item => item.productId === action.payload.productId && item.variantId === action.payload.variantId);
+      const addedQuantity = (added?.quantity ?? 0) - (existingItem?.quantity ?? 0);
       saveToLocalStorage(newItems);
 
       return {
         ...state,
         items: newItems,
+        lastAdded: added && addedQuantity > 0 ? { ...added, quantity: addedQuantity } : state.lastAdded,
         total: calculateTotal(newItems),
         itemCount: calculateItemCount(newItems),
       };
