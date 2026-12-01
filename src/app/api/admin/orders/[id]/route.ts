@@ -15,6 +15,8 @@ export async function PATCH(
     const { status, payment_status, tracking_number, carrier } = body;
     if (payment_status === "paid" || status === "paid" || status === "completed") return NextResponse.json({error:"Aprobá el pago mediante su pasarela o confirmación de transferencia"},{status:400});
 
+    if (status !== undefined && !["pending", "processing", "shipped", "delivered", "cancelled", "refunded", "failed", "disputed"].includes(status)) return NextResponse.json({error:"Estado de entrega inválido"},{status:400});
+
     console.log('📝 Updating order with:', { status, payment_status, tracking_number, carrier });
 
     // Get current order to check status changes

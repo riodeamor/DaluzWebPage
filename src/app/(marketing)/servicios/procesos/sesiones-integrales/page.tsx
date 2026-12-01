@@ -2,7 +2,6 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import styles from './SesionesHub.module.css';
 import { ProcesosBackground } from '@/components/svg/ProcesosPageComponents';
-import '../procesos-pages.css';
 import './sesiones.css';
 
 const PROCESOS_WRAPPER = 'procesos-pages';
@@ -96,7 +95,7 @@ export default function SesionesIntegralesPage() {
               </div>
             </div>
             <div className="sesiones-card-cta">
-              <Link href="/servicios/procesos/sesiones-integrales/pausa-vital" className="procesos-btn-blue">RESERVAR PAUSA VITAL →</Link>
+              <Link href="/servicios/procesos/sesiones-integrales/pausa-vital" className="procesos-btn-blue">CONOCÉ PAUSA VITAL →</Link>
             </div>
           </article>
 

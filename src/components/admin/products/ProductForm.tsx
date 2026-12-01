@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import RichTextEditor from "@/components/ui/RichTextEditor";
 import ProductVisualEditor from "./ProductVisualEditor";
 import CatalogFields from "./CatalogFields";
 import ProductImageUpload from "./ProductImageUpload";
@@ -144,6 +143,12 @@ export default function ProductForm({
     aroma: "",
     color: "",
     package_characteristics: "",
+    variantShipping: {} as Record<string, Record<string, string>>,
+    shipping_content_g: "",
+    shipping_container_g: "",
+    shipping_length_cm: "",
+    shipping_width_cm: "",
+    shipping_height_cm: "",
     promotional_tag: "none",
     discount_transfer_percent: "",
     discount_cash_percent: "",
@@ -162,6 +167,10 @@ export default function ProductForm({
 
   // Form protection state for edit mode
   const [initialDataState, setInitialDataState] = useState<any>(null);
+  const [storedDimensions, setStoredDimensions] = useState<Record<string, unknown>>({});
+  const [storedWeight, setStoredWeight] = useState<number | null>(null);
+  const [treasureAssignmentsAvailable, setTreasureAssignmentsAvailable] = useState(false);
+  const [shippingVariants, setShippingVariants] = useState<{ id: string; title: string }[]>([]);
   const [hasLocalChanges, setHasLocalChanges] = useState(false);
 
   useEffect(() => {
@@ -204,6 +213,13 @@ export default function ProductForm({
       const productData = await productResponse.json();
 
       const product = productData.product;
+      setTreasureAssignmentsAvailable(Array.isArray(product.treasure_access_ids));
+      const variants: { id: string; title: string }[] = product.product_variants ?? [];
+      setShippingVariants(variants);
+      setStoredDimensions(product.dimensions && typeof product.dimensions === "object" && !Array.isArray(product.dimensions)
+        ? product.dimensions
+        : typeof product.dimensions === "string" ? { raw: product.dimensions } : {});
+      setStoredWeight(product.weight ?? null);
       const loadedData = {
         name: product.name || "",
         slug: product.slug || "",
@@ -221,8 +237,15 @@ export default function ProductForm({
         featured_image: product.featured_image || "",
         gallery: product.gallery || [],
         inventory_quantity: product.inventory_quantity?.toString() || "",
-        weight: product.weight?.toString() || "",
-        dimensions: product.dimensions || "",
+        variantShipping: Object.fromEntries(variants.map(({ id }) => [
+          id, Object.fromEntries(Object.entries(product.dimensions?.variant_shipping?.[id] ?? {})
+            .map(([key, value]) => [key, String(value)])),
+        ])),
+        shipping_content_g: product.dimensions?.shipping_weights?.content_g?.toString() ?? "",
+        shipping_container_g: product.dimensions?.shipping_weights?.container_g?.toString() ?? "",
+        shipping_length_cm: product.dimensions?.length_cm?.toString() || "",
+        shipping_width_cm: product.dimensions?.width_cm?.toString() || "",
+        shipping_height_cm: product.dimensions?.height_cm?.toString() || "",
         package_characteristics: product.package_characteristics || "",
         skin_type: product.skin_type || [],
         hair_type: product.hair_type || [],
@@ -334,12 +357,73 @@ export default function ProductForm({
       toast.error(frontInfo.error.issues[0].message);
       return;
     }
+    const { shipping_length_cm, shipping_width_cm, shipping_height_cm,
+      shipping_content_g, shipping_container_g, treasure_access_ids, variantShipping, ...catalogFields } = formData;
+    const variantShippingChanged = JSON.stringify(variantShipping) !==
+      JSON.stringify(initialDataState?.variantShipping ?? {});
+    const treasuresChanged = JSON.stringify(treasure_access_ids ?? []) !==
+      JSON.stringify(initialDataState?.treasure_access_ids ?? []);
+    const measurements = [shipping_length_cm, shipping_width_cm, shipping_height_cm];
+    const dimensionsChanged = measurements.some((value, index) =>
+      value !== (initialDataState?.[["shipping_length_cm", "shipping_width_cm", "shipping_height_cm"][index]] ?? ""),
+    );
+    const weightsChanged = shipping_content_g !== (initialDataState?.shipping_content_g ?? "") ||
+      shipping_container_g !== (initialDataState?.shipping_container_g ?? "");
+    const hasWeights = shipping_content_g !== "" || shipping_container_g !== "";
+    const totalWeightG = (Math.round(Number(shipping_content_g) * 100) +
+      Math.round(Number(shipping_container_g) * 100)) / 100;
+    const isPositive = (value: string) => Number.isFinite(Number(value)) && Number(value) > 0;
+    if (weightsChanged && hasWeights &&
+        (!isPositive(shipping_content_g) || shipping_container_g === "" ||
+          !Number.isFinite(Number(shipping_container_g)) || Number(shipping_container_g) < 0 ||
+          totalWeightG <= 0 || totalWeightG > 999999.99)) {
+      toast.error("Ingresá el peso del contenido y del envase en gramos. Usá 0 cuando no haya envase adicional.");
+      return;
+    }
+    if (dimensionsChanged && measurements.some(Boolean) && !measurements.every(isPositive)) {
+      toast.error("Completá las tres medidas con valores positivos.");
+      return;
+    }
+    const dimensions = { ...storedDimensions };
+    if (variantShippingChanged) {
+      const entries = Object.entries(variantShipping as Record<string, Record<string, string>>)
+        .filter(([, values]) => Object.values(values).some(Boolean));
+      const fields = ["content_g", "container_g", "length_cm", "width_cm", "height_cm"];
+      if (entries.some(([, values]) => fields.some(key => !values[key]?.trim()))) {
+        toast.error("Completá los cinco datos de cada variante de envío o dejalos todos vacíos.");
+        return;
+      }
+      dimensions.variant_shipping = Object.fromEntries(entries.map(([id, values]) => [
+        id, Object.fromEntries(fields.map(key => [key, Number(values[key])])),
+      ]));
+    }
+    if (dimensionsChanged) {
+      delete dimensions.length_cm;
+      delete dimensions.width_cm;
+      delete dimensions.height_cm;
+      if (measurements.every(isPositive)) {
+        dimensions.length_cm = Number(shipping_length_cm);
+        dimensions.width_cm = Number(shipping_width_cm);
+        dimensions.height_cm = Number(shipping_height_cm);
+      }
+    }
+    if (weightsChanged) {
+      delete dimensions.shipping_weights;
+      if (hasWeights) dimensions.shipping_weights = {
+        content_g: Number(shipping_content_g), container_g: Number(shipping_container_g),
+      };
+    }
     setLoading(true);
     markAsSaving();
 
     try {
       const productData = {
-        ...formData,
+        ...catalogFields,
+        ...(treasureAssignmentsAvailable && treasuresChanged ? { treasure_access_ids } : {}),
+        ...(weightsChanged ? { weight: hasWeights ? totalWeightG : null } : {}),
+        ...(dimensionsChanged || weightsChanged || variantShippingChanged ? {
+          dimensions: Object.keys(dimensions).length ? dimensions : null,
+        } : {}),
         status: status,
         price: parseFloat(formData.price) || 0,
         compare_at_price: formData.compare_at_price
@@ -362,7 +446,9 @@ export default function ProductForm({
       });
 
       if (response.ok) {
-        toast.success(
+        const { warning } = await response.json();
+        if (warning) toast.warning(warning);
+        else toast.success(
           mode === "edit"
             ? "Producto actualizado exitosamente"
             : "Producto creado exitosamente",
@@ -372,7 +458,7 @@ export default function ProductForm({
       } else {
         const error = await response.json();
         toast.error(
-          error.message ||
+          error.message || error.error ||
           `Error al ${mode === "edit" ? "actualizar" : "crear"} el producto`,
         );
         markAsSaved();
@@ -958,7 +1044,7 @@ export default function ProductForm({
 
           {/* TAB 4: Características */}
           <TabsContent value="features" className="mt-6">
-            <CatalogFields value={formData} onChange={updateFormData} />
+            <CatalogFields value={formData} onChange={updateFormData} treasureAssignmentsAvailable={treasureAssignmentsAvailable} />
             <Card className="admin-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -1336,26 +1422,26 @@ export default function ProductForm({
                 {/* Instructions */}
                 <div className="space-y-2">
                   <Label>Instrucciones de Uso</Label>
-                  <RichTextEditor
+                  <ProductVisualEditor
+                    id="usage-instructions"
+                    label="Instrucciones de uso"
                     value={formData.usage_instructions}
                     onChange={(value) =>
                       handleInputChange("usage_instructions", value)
                     }
-                    placeholder="Cómo usar el producto"
-                    rows={3}
                   />
                 </div>
 
                 {/* Precautions */}
                 <div className="space-y-2">
                   <Label>Precauciones</Label>
-                  <RichTextEditor
+                  <ProductVisualEditor
+                    id="precautions"
+                    label="Precauciones"
                     value={formData.precautions}
                     onChange={(value) =>
                       handleInputChange("precautions", value)
                     }
-                    placeholder="Advertencias y precauciones"
-                    rows={2}
                   />
                 </div>
 
@@ -1402,19 +1488,80 @@ export default function ProductForm({
                   </div>
                   <div className="mt-4 space-y-2">
                     <Label>Características del Empaque</Label>
-                    <Textarea
+                    <ProductVisualEditor
+                      id="package-characteristics"
+                      label="Características del empaque"
                       value={formData.package_characteristics}
-                      onChange={(e) =>
+                      onChange={(value) =>
                         handleInputChange(
                           "package_characteristics",
-                          e.target.value,
+                          value,
                         )
                       }
-                      placeholder="Describe las características del empaque..."
-                      rows={2}
-                      className="admin-input"
                     />
                   </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="mb-2 text-sm font-medium">Datos para envío</h3>
+                  <p className="mb-4 text-xs text-gray-500">
+                    {formData.is_kit
+                      ? "Medí y pesá el kit completo tal como va dentro de la caja de envío."
+                      : "Medí y pesá el producto listo para colocar dentro de la caja de envío."}
+                  </p>
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                    {[
+                      { field: "shipping_content_g", label: formData.is_kit ? "Peso del kit (g)" : "Peso del contenido (g)" },
+                      { field: "shipping_container_g", label: formData.is_kit ? "Peso del envase adicional (g)" : "Peso del frasco o envase (g)" },
+                      { field: "shipping_length_cm", label: "Largo (cm)" },
+                      { field: "shipping_width_cm", label: "Ancho (cm)" },
+                      { field: "shipping_height_cm", label: "Alto (cm)" },
+                    ].map(({ field, label }) => (
+                      <div key={field} className="space-y-2">
+                        <Label htmlFor={field}>{label}</Label>
+                        <Input
+                          id={field}
+                          type="number"
+                          min={field === "shipping_container_g" ? "0" : "0.01"}
+                          step="0.01"
+                          value={formData[field] ?? ""}
+                          onChange={(event) => handleInputChange(field, event.target.value)}
+                          className="admin-input"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-gray-500">
+                    {formData.shipping_content_g !== "" && formData.shipping_container_g !== ""
+                      ? `Peso para envío: ${(Number(formData.shipping_content_g) + Number(formData.shipping_container_g)).toLocaleString("es-AR", { maximumFractionDigits: 2 })} g`
+                      : storedWeight !== null
+                        ? `Peso guardado: ${storedWeight} g. Podés desglosarlo en contenido y envase.`
+                        : "Pesá el contenido en gramos. Los mililitros indican volumen."}
+                  </p>
+                  {shippingVariants.map(({ id, title }) => (
+                    <fieldset key={id} className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+                      <legend className="mb-2 text-sm font-medium">{title}</legend>
+                      {Object.entries({
+                        content_g: "Contenido (g)", container_g: "Envase (g)",
+                        length_cm: "Largo (cm)", width_cm: "Ancho (cm)", height_cm: "Alto (cm)",
+                      }).map(([key, label]) => (
+                        <div key={key}>
+                          <Label htmlFor={id + key}>{label}</Label>
+                          <Input
+                            id={id + key}
+                            type="number"
+                            min={key === "container_g" ? "0" : "0.01"}
+                            step="0.01"
+                            value={formData.variantShipping?.[id]?.[key] ?? ""}
+                            onChange={(event) => handleInputChange("variantShipping", {
+                              ...formData.variantShipping,
+                              [id]: { ...formData.variantShipping?.[id], [key]: event.target.value },
+                            })}
+                          />
+                        </div>
+                      ))}
+                    </fieldset>
+                  ))}
                 </div>
 
                 {/* Integrations */}

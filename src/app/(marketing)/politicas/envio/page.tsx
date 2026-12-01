@@ -37,7 +37,7 @@ export default function PoliticasEnvioPage() {
             <h2 className="mb-4 font-subtitle text-2xl font-semibold">3. Costos y Beneficio de Envío Gratis</h2>
             <ul className="list-disc space-y-3 pl-5 font-text text-sm leading-relaxed md:text-base">
               <li><strong>Calculador en Carrito:</strong> El costo exacto se calcula automáticamente al ingresar tu Código Postal antes de abonar.</li>
-              <li><strong>ENVÍO GRATIS:</strong> Brindamos <strong>Envío Bonificado a todo el país</strong> en compras que superen el umbral oficial vigente (<strong>$ 77.000</strong>). Este beneficio se aplica de forma automática al momento de confirmar tu carrito.</li>
+              <li><strong>ENVÍO GRATIS:</strong> Cuando la promoción está activa, el checkout bonifica el envío en los servicios adheridos si el subtotal de productos, después de los descuentos, alcanza el monto mínimo anunciado.</li>
             </ul>
           </section>
 

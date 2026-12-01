@@ -149,14 +149,14 @@ function OrderActions({
             Enviado
           </DropdownMenuItem>
         )}
-        {(order.status === "shipped" || order.status === "delivered") &&
+        {order.status === "shipped" &&
           onUpdateStatus && (
             <DropdownMenuItem
-              onClick={() => onUpdateStatus(order.id, "completed")}
+              onClick={() => onUpdateStatus(order.id, "delivered")}
               disabled={isU}
             >
               <CheckCircle className="h-4 w-4 mr-2" />
-              Completado
+              Marcar entregado
             </DropdownMenuItem>
           )}
         <DropdownMenuSeparator />
@@ -214,7 +214,6 @@ function StatusSelector({ value, onValueChange, disabled, type }: any) {
           "processing",
           "shipped",
           "delivered",
-          "completed",
           "cancelled",
           "refunded",
         ]
