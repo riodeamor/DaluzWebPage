@@ -175,7 +175,7 @@ export const FAQ_DATA: FAQCategory[] = [
       },
       {
         question: "¿A partir de qué monto el envío es gratis?",
-        answer: `Contás con Envío Gratis bonificado a todo el país en todas las compras a partir de <strong>$ 77.000</strong>. El descuento en el flete se aplica de forma automática al superar ese total en tu carrito.`,
+        answer: `El envío se bonifica automáticamente cuando el subtotal de los productos, después de aplicar el cupón, supera el umbral de envío gratis que se muestra en tu carrito.`,
       },
       {
         question: "¿Cuánto tarda en llegar mi pedido desde que compro?",

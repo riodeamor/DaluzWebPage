@@ -1191,7 +1191,7 @@ export default function ProductDetailPage() {
               <div className="flex items-center gap-2">
                 <Truck className="h-4 w-4 text-verde-suave" />
                 <span className="text-sm text-tierra-media">
-                  Envío gratis en compras superiores a $50.000
+                  Calculá el envío con tu código postal en el carrito
                 </span>
               </div>
               <div className="flex items-center gap-2">
