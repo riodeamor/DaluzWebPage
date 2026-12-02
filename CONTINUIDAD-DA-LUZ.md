@@ -11,3 +11,20 @@ Abrí la rama codex/continuidad-carrito-checkout para continuar. Parte de la úl
 Para revisar el trabajo local recuperado, compará aa12131..a56538b y contrastá los archivos pertinentes con esta rama y el piloto. Integrá por funcionalidad. Probá la migración de checkout en ensayo y verificá un pedido con cupón y otro sin cupón. La regla del regalo queda por definir. Las credenciales, los respaldos y la configuración de Vercel y Supabase se gestionan fuera de Git.
 
 En la otra computadora, ejecutá git fetch origin y git switch --track origin/codex/continuidad-carrito-checkout. Si ya existe esa rama local, entrá con git switch codex/continuidad-carrito-checkout y actualizala con git pull --ff-only.
+
+## Validación del envío por bulto
+
+El checkout de ensayo guardó un pedido de 20 unidades ficticias con retiro al CP 5000, subtotal de $20.000 y envío de $2.400, sin cobro. Con las tarifas de ensayo, eligió dos cajas grandes de 1.720 g y 1.220 g. El producto ficticio se restauró y los dos tramos mayoristas de ensayo quedaron pausados.
+
+### Referencia de PAQ.AR Clásico
+
+Cotización consultada en MiCorreo para despacho en la sucursal de Río Ceballos y destino Córdoba Capital, CP 5000 a domicilio o sucursal CORDOBA. Valores en ARS, sujetos al tarifario al momento del pago y sin recolección en domicilio.
+
+| Bultos | Domicilio | Sucursal |
+| --- | ---: | ---: |
+| Una caja mayorista estimada de 36 × 26 × 21 cm, 2.750 g y valor declarado de $20.000 | 13.505 | 8.395 |
+| Dos cajas grandes de 20 × 20 × 20 cm, 1.720 g y 1.220 g, con valores declarados de $12.000 y $8.000 | 19.842 | 12.330 |
+
+### Configuración de la caja mayorista
+
+La caja mayorista participa en el cálculo por bulto con 250 g de tara y medidas exteriores estimadas de 36 × 26 × 21 cm. El sistema suma el peso de los productos y compara el costo de las combinaciones según el servicio y el destino.
