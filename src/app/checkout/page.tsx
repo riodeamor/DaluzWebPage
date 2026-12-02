@@ -45,7 +45,7 @@ interface CheckoutForm {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, total, clearCart, postalCode, setPostalCode, couponCode } = useCart();
+  const { items, total, clearCart, postalCode, setPostalCode, couponCode, deliveryServiceId, setDeliveryServiceId } = useCart();
   const { user } = useAuthContext();
 
   const [loading, setLoading] = useState(false);
@@ -69,7 +69,8 @@ export default function CheckoutPage() {
     notes: "",
   });
 
-  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod);
+  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId);
+  const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
 
   // Cambiar de metodo invalida la preferencia de MercadoPago ya creada.
@@ -154,7 +155,10 @@ export default function CheckoutPage() {
 
   const handleInputChange = (field: keyof CheckoutForm, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    if (field === "zipCode") setPostalCode(value);
+    if (field === "zipCode") {
+      setPostalCode(value);
+      setDeliveryServiceId("");
+    }
   };
 
   const validateForm = () => {
@@ -227,7 +231,7 @@ export default function CheckoutPage() {
         );
       }
 
-      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, expectedTotal: quote.total });
+      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
       if (requestRef.current?.signature !== signature) requestRef.current = { signature, id: crypto.randomUUID() };
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -236,6 +240,7 @@ export default function CheckoutPage() {
           items: items,
           customerInfo: { ...form, postalCode: form.zipCode },
           paymentMethod, couponCode, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
+          deliveryServiceId: selectedDelivery?.serviceId, deliveryQuoteToken: selectedDelivery?.quoteToken,
         }),
       });
 

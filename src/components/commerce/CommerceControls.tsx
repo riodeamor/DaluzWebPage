@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Quote } from "@/lib/commerce/pricing";
 export default function CommerceControls({ quote, error, pending, includePostal = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean }) {
-  const { postalCode, setPostalCode, couponCode, setCouponCode } = useCart();
+  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId } = useCart();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState(couponCode);
   const money = (value: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(value);
@@ -19,7 +19,9 @@ export default function CommerceControls({ quote, error, pending, includePostal 
   return <div className="commerce-controls space-y-3 text-sm">
     {includePostal && <form className="space-y-2" onSubmit={event => {
       event.preventDefault();
-      setPostalCode((postalDraft ?? postalCode).trim().toUpperCase());
+      const nextPostalCode = (postalDraft ?? postalCode).trim().toUpperCase();
+      if (nextPostalCode !== postalCode) setDeliveryServiceId("");
+      setPostalCode(nextPostalCode);
       setPostalDraft(null);
       window.dispatchEvent(new Event("daluz-quote-refresh"));
     }}>
@@ -34,14 +36,28 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       <summary>¿Tenés un cupón de descuento?</summary>
       <div className="pt-3">{couponControls}</div>
     </details> : couponControls}
+    {quote?.deliveryOptions?.length ? <fieldset className="space-y-2">
+      <legend className="font-semibold">Cómo querés recibir tu pedido</legend>
+      {quote.deliveryOptions.map(option => <label key={option.serviceId} className="flex gap-2 rounded border p-2">
+        <input type="radio" name={includePostal ? "cart-delivery" : "checkout-delivery"}
+          checked={deliveryServiceId === option.serviceId} onChange={() => setDeliveryServiceId(option.serviceId)} />
+        <span>
+          {option.modality === "domicile" ? "Envío a domicilio" : "Retiro en sucursal"} · {option.name}
+          {" · "}{option.customerShippingArs === 0 ? "Gratis" : money(option.customerShippingArs)}
+          {option.destination && <span className="block">{option.destination.address} · CP {option.destination.postalCode}</span>}
+        </span>
+      </label>)}
+    </fieldset> : null}
     <div aria-live="polite">
       {pending && <p>Calculando…</p>}{error && <p role="alert">{error}</p>}
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
       {quote?.freeShippingThreshold !== null && quote?.freeShippingThreshold !== undefined && <p>Envío gratis con subtotal de productos después del cupón desde {money(quote.freeShippingThreshold)}.</p>}
-      {quote && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
+      {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
       {quote?.shipping === 0 && <p className="font-semibold">¡Tenés envío gratis!</p>}
-      {quote && quote.shipping === null && <p>Ingresá el código postal para conocer el envío y el total final.</p>}
+      {quote && quote.shipping === null && <p>{quote.deliveryOptions
+        ? quote.deliveryOptions.length ? "Elegí una opción para calcular el total." : "No hay una tarifa disponible para este pedido y código postal."
+        : "Ingresá el código postal para conocer el envío y el total final."}</p>}
     </div>
   </div>;
 }

@@ -11,6 +11,7 @@ import {
   BANK_TRANSFER_CONFIG_KEYS,
 } from "@/lib/payments/bank-transfer-config";
 import { quoteCart } from "@/lib/commerce/quote";
+import { requireDeliverySelection } from "@/lib/commerce/configured-delivery";
 import { QuoteError } from "@/lib/commerce/pricing";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { items: requestedItems, customerInfo, paymentMethod, couponCode, checkoutRequestId, expectedTotal } = parsed.data;
+    const { items: requestedItems, customerInfo, paymentMethod, couponCode, checkoutRequestId, expectedTotal, deliveryServiceId, deliveryQuoteToken } = parsed.data;
     customerInfo.postalCode = customerInfo.postalCode || customerInfo.zipCode;
 
     logger.info("Checkout request received", {
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
     const serviceClient = getServiceClient();
     db = serviceClient;
     const requestId = checkoutRequestId || randomUUID();
-    const fingerprint = createHash("sha256").update(JSON.stringify({ requestedItems, customerInfo, paymentMethod, couponCode, expectedTotal })).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify({ requestedItems, customerInfo, paymentMethod, couponCode, expectedTotal, deliveryServiceId, deliveryQuoteToken })).digest("hex");
     const { data: existing, error: existingError } = await serviceClient.from("orders").select("id,checkout_fingerprint,checkout_ready,status,payment_method,mercadopago_preference_id").eq("user_id", user.id).eq("checkout_request_id", requestId).maybeSingle();
     if (existingError) throw existingError;
     if (existing) {
@@ -94,14 +95,18 @@ export async function POST(req: NextRequest) {
       if (existing.payment_method === "bank_transfer") return NextResponse.json({ method: "bank_transfer", redirectUrl: `/checkout/transferencia/${existing.id}` });
       return NextResponse.json({ method: "mercadopago", id: existing.mercadopago_preference_id });
     }
-    const { items, coupon, quote } = await quoteCart(serviceClient, { items: requestedItems, postalCode: customerInfo.postalCode, couponCode, paymentMethod });
+    const { items, coupon, quote, deliveryOptions } = await quoteCart(serviceClient, {
+      items: requestedItems, postalCode: customerInfo.postalCode, couponCode, paymentMethod, deliveryServiceId,
+    });
+    if (!deliveryOptions && (deliveryServiceId || deliveryQuoteToken)) throw new QuoteError("La opción de entrega ya no está disponible. Volvé a cotizar.");
+    const delivery = deliveryOptions ? requireDeliverySelection(deliveryOptions, deliveryServiceId, deliveryQuoteToken) : null;
     if (quote.total === null || quote.shipping === null) throw new QuoteError("Ingresá el código postal para calcular el envío.");
     if (quote.total <= 0) throw new QuoteError("El total de la compra debe ser mayor a cero.");
     if (expectedTotal !== undefined && expectedTotal !== quote.total) throw new QuoteError("El total cambió. Revisá el cálculo actualizado antes de continuar.");
     const totals = { subtotal: quote.subtotal, discount: quote.discount, shipping: quote.shipping, total: quote.total };
     const ordersRepo = new OrdersRepository(serviceClient);
     const checkoutService = new CheckoutService(ordersRepo);
-    const metadata = { coupon_id: coupon?.id ?? null, coupon_code: coupon?.code ?? null, coupon_discount_amount: quote.couponDiscount, transfer_discount_amount: quote.transferDiscount, shipping_zone_key: quote.region, shipping_carrier_name: quote.carrierName, checkout_request_id: requestId, checkout_fingerprint: fingerprint };
+    const metadata = { ...(delivery ? { delivery_quote: delivery } : {}), coupon_id: coupon?.id ?? null, coupon_code: coupon?.code ?? null, coupon_discount_amount: quote.couponDiscount, transfer_discount_amount: quote.transferDiscount, shipping_zone_key: quote.region, shipping_carrier_name: quote.carrierName, checkout_request_id: requestId, checkout_fingerprint: fingerprint };
     const reserveCoupon = async (orderId: string) => {
       if (!coupon) return;
       const { error } = await serviceClient.rpc("reserve_order_coupon", { p_order_id: orderId, p_coupon_id: coupon.id, p_updated_at: coupon.updated_at });

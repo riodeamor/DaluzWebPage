@@ -8,7 +8,7 @@ export async function GET() {
   const auth = await requireAdmin(); if (!auth.ok) return auth.response;
   const entries = await Promise.all(Object.entries(manualTables).map(async ([kind, table]) => [kind, await auth.supabase.from(table).select("*")] as const));
   if (entries.some(([, result]) => result.error)) return NextResponse.json({ error: "La ampliación manual todavía no está disponible." }, { status: 503 });
-  const carriers = await auth.supabase.from("shipping_carriers").select("id,name,is_active");
+  const carriers = await auth.supabase.from("shipping_carriers").select("id,name,code,is_active");
   if (carriers.error) return NextResponse.json({ error: "Transportistas no disponibles." }, { status: 503 });
   const products = await auth.supabase.from("products").select("id,name,product_variants(id,title)").order("name");
   if (products.error) return NextResponse.json({ error: "Productos no disponibles." }, { status: 503 });

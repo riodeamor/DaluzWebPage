@@ -3,6 +3,7 @@ import { ProductsRepository } from "@/lib/repositories/products.repository";
 import { resolveCheckoutItems } from "@/lib/payments/checkout-catalog";
 import { calculateQuote, postalRegion, QuoteError, type Coupon } from "./pricing";
 import { readFreeShippingThreshold } from "./free-shipping";
+import { quoteConfiguredDelivery } from "./configured-delivery";
 import type { z } from "zod";
 import type { quoteSchema } from "./schemas";
 
@@ -22,6 +23,19 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
   }
   const threshold = await readFreeShippingThreshold(db);
   const region = input.postalCode ? postalRegion(input.postalCode) : null;
+  const percentages = Object.fromEntries(products.map(p => [p.id, p.discount_transfer_percent ?? 0]));
+  const options = region && input.postalCode
+    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items, products, coupon, threshold })
+    : null;
+  if (options) {
+    const delivery = options.find(option => option.serviceId === input.deliveryServiceId);
+    const quote = calculateQuote(items, coupon, input.paymentMethod === "bank_transfer", percentages,
+      delivery?.customerShippingArs ?? null, null);
+    return { items, coupon, deliveryOptions: options, quote: {
+      ...quote, region, freeShippingThreshold: threshold,
+      deliveryOptions: options.map(({ carrierCostArs, parcels, ...option }) => option),
+    } };
+  }
   const productsQuote = calculateQuote(items, coupon, false, {}, null, threshold);
   const qualifiesFree = threshold !== null && productsQuote.netProducts >= threshold;
   let rate: number | null = null, zoneName: string | null = null, carrierName: string | null = null;
@@ -37,7 +51,6 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
       carrierName = carrier.name;
     }
   }
-  const percentages = Object.fromEntries(products.map(p => [p.id, p.discount_transfer_percent ?? 0]));
   const quote = calculateQuote(items, coupon, input.paymentMethod === "bank_transfer", percentages, rate, threshold);
-  return { items, coupon, quote: { ...quote, region, zoneName, carrierName } };
+  return { items, coupon, deliveryOptions: null, quote: { ...quote, region, zoneName, carrierName } };
 }

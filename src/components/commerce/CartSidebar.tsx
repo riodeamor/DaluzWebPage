@@ -15,7 +15,7 @@ import "./cart-sidebar.css";
 export default function CartSidebar() {
   const {
     items,
-    postalCode, couponCode,
+    postalCode, couponCode, deliveryServiceId,
     total,
     itemCount,
     isOpen,
@@ -25,7 +25,7 @@ export default function CartSidebar() {
     clearCart,
   } = useCart();
 
-  const { quote, error, pending } = useCommerceQuote(items, postalCode, couponCode);
+  const { quote, error, pending } = useCommerceQuote(items, postalCode, couponCode, "mercadopago", deliveryServiceId);
 
   useEffect(() => {
     if (!isOpen) return;

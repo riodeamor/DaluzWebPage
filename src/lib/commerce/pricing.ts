@@ -28,6 +28,7 @@ export interface Coupon {
   updated_at: string;
 }
 export interface Quote {
+  deliveryOptions?: { serviceId: string; quoteToken: string; name: string; modality: "domicile" | "branch"; destination: { name: string; address: string; postalCode: string } | null; customerShippingArs: number }[];
   subtotal: number; couponDiscount: number; netProducts: number;
   transferDiscount: number; discount: number; shipping: number | null; total: number | null;
   freeShippingThreshold: number | null; region: Region | null;

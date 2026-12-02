@@ -17,6 +17,7 @@ export const announcementSchema = z.object({
 export const quoteSchema = z.object({
   items: z.array(cartItemSchema).min(1).max(100),
   postalCode: z.string().trim().max(12).optional(),
+  deliveryServiceId: z.string().uuid().optional(),
   couponCode: z.string().trim().toUpperCase().max(40).optional(),
   paymentMethod: z.enum(["mercadopago", "bank_transfer"]).default("mercadopago"),
 });

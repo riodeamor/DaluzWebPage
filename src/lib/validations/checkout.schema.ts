@@ -36,6 +36,8 @@ export const checkoutPayloadSchema = z.object({
   paymentMethod: z.enum(["mercadopago", "bank_transfer"]).default("mercadopago"),
   couponCode: z.string().trim().toUpperCase().max(40).optional(),
   checkoutRequestId: z.string().uuid().optional(),
+  deliveryServiceId: z.string().uuid().optional(),
+  deliveryQuoteToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   expectedTotal: z.number().finite().nonnegative().optional(),
 });
 
