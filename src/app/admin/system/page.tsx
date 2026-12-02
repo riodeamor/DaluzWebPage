@@ -69,6 +69,7 @@ import {
 import { toast } from "sonner";
 import PaymentConfig from "@/components/admin/PaymentConfig";
 import EmailTemplatesManager from "@/components/admin/EmailTemplatesManager";
+import RegionalShippingManager from "@/components/admin/RegionalShippingManager";
 import ManualShippingManager from "@/components/admin/ManualShippingManager";
 import ShippingManager from "@/components/admin/ShippingManager";
 import WebhookMonitor from "@/components/admin/WebhookMonitor";
@@ -1326,8 +1327,12 @@ export default function SystemAdministrationPage() {
         </TabsContent>
 
         <TabsContent value="envios" className="space-y-6">
-          <ManualShippingManager />
-          <ShippingManager carriersOnly />
+          <RegionalShippingManager />
+          <details className="space-y-4 rounded-md border p-4">
+            <summary className="cursor-pointer font-medium">Configuración avanzada</summary>
+            <ShippingManager carriersOnly />
+            <ManualShippingManager />
+          </details>
         </TabsContent>
 
         <TabsContent value="seo" className="space-y-6">
