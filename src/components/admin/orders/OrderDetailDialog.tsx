@@ -1,5 +1,6 @@
 "use client";
 
+import DispatchCost from "./DispatchCost";
 import OrderRectifier from "./OrderRectifier";
 import { formatCurrency, getPaymentMethodLabel } from "@/lib/admin-display";
 
@@ -47,6 +48,7 @@ export default function OrderDetailDialog({
 
         <div className="space-y-6">
           <OrderRectifier id={order.id} />
+          {open && <DispatchCost key={order.id} orderId={order.id} />}
           {/* Customer Info */}
           <div className="grid grid-cols-2 gap-4">
             <div>
