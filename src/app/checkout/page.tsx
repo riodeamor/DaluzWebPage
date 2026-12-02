@@ -266,6 +266,13 @@ export default function CheckoutPage() {
         throw new Error(fullError);
       }
 
+      if (data.method === "delivery_rehearsal") {
+        toast.success("Pedido de ensayo guardado sin cobro.");
+        clearCart();
+        router.push("/productos");
+        return;
+      }
+
       if (data.method === "bank_transfer" && data.redirectUrl) {
         // El carrito se vacia en la pantalla de instrucciones, no aca: si
         // fallara la navegacion, el cliente no debe quedarse sin carrito.

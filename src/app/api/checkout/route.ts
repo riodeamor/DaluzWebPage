@@ -10,6 +10,7 @@ import {
   parseBankTransferConfig,
   BANK_TRANSFER_CONFIG_KEYS,
 } from "@/lib/payments/bank-transfer-config";
+import { deliveryRehearsalEnabled, saveDeliveryRehearsal, usesDeliveryRehearsalDatabase } from "@/lib/commerce/delivery-rehearsal";
 import { quoteCart } from "@/lib/commerce/quote";
 import { requireDeliverySelection } from "@/lib/commerce/configured-delivery";
 import { QuoteError } from "@/lib/commerce/pricing";
@@ -86,6 +87,22 @@ export async function POST(req: NextRequest) {
     db = serviceClient;
     const requestId = checkoutRequestId || randomUUID();
     const fingerprint = createHash("sha256").update(JSON.stringify({ requestedItems, customerInfo, paymentMethod, couponCode, expectedTotal, deliveryServiceId, deliveryQuoteToken })).digest("hex");
+    const rehearsal = deliveryRehearsalEnabled();
+    if (!rehearsal && (usesDeliveryRehearsalDatabase() ||
+      (process.env.VERCEL_ENV === "preview" && process.env.DALUZ_PARCEL_DELIVERY === "1"))) {
+      return NextResponse.json({ error: "El ensayo requiere la base aislada de Da Luz." }, { status: 503 });
+    }
+    if (rehearsal) {
+      const { coupon, quote, deliveryOptions } = await quoteCart(serviceClient, {
+        items: requestedItems, postalCode: customerInfo.postalCode, couponCode, paymentMethod, deliveryServiceId,
+      });
+      const delivery = requireDeliverySelection(deliveryOptions ?? [], deliveryServiceId, deliveryQuoteToken);
+      if (quote.total === null || expectedTotal !== quote.total) throw new QuoteError("Volvé a calcular el total de ensayo.");
+      return await saveDeliveryRehearsal(serviceClient, { userId: user.id, requestId, fingerprint, delivery,
+        totals: { subtotal: quote.subtotal, discount: quote.discount, shipping: quote.shipping, total: quote.total },
+        couponCode: coupon?.code ?? null,
+      });
+    }
     const { data: existing, error: existingError } = await serviceClient.from("orders").select("id,checkout_fingerprint,checkout_ready,status,payment_method,mercadopago_preference_id").eq("user_id", user.id).eq("checkout_request_id", requestId).maybeSingle();
     if (existingError) throw existingError;
     if (existing) {
