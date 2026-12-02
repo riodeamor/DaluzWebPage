@@ -19,9 +19,15 @@ describe("cascada y envío", () => {
   it("mínimo del cupón se evalúa antes del descuento", () => expect(calculateQuote(items, { ...coupon, minimum_purchase: 10000 }, false, {}, 1000, null).couponDiscount).toBe(2000));
   it("el umbral depende del neto post-cupón, no del bruto ni del pago", () => {
     expect(calculateQuote(items, coupon, true, { p1: 90 }, 1000, 7900).shipping).toBe(0);
-    expect(calculateQuote(items, coupon, true, { p1: 10 }, 1000, 8000).shipping).toBe(1000);
+    expect(calculateQuote(items, coupon, true, { p1: 10 }, 1000, 8000).shipping).toBe(0);
     expect(calculateQuote(items, coupon, true, { p1: 10 }, 1000, 8000.01).shipping).toBe(1000);
   });
+  it.each([[76999, 3800], [77000, 0], [77001, 0]])("cotiza un subtotal post-cupón de $%i", (net, shipping) => {
+    const cart = [{ productId: "p1", price: 80000, quantity: 1 }];
+    const discount = { ...coupon, type: "fixed" as const, value: 80000 - net };
+    expect(calculateQuote(cart, discount, false, {}, 3800, 77000)).toMatchObject({ netProducts: net, shipping });
+  });
+
   it("distribuye cupón fijo proporcionalmente y respeta porcentaje por producto", () => {
     const mixed = [...items, { productId: "p2", price: 5000, quantity: 1 }];
     expect(calculateQuote(mixed, { ...coupon, type: "fixed", value: 3000 }, true, { p1: 10, p2: 20 }, 1000, null)).toMatchObject({ couponDiscount: 3000, transferDiscount: 1600, total: 11400 });

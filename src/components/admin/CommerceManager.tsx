@@ -79,7 +79,7 @@ export default function CommerceManager({ kind }: { kind: "cupones" | "announcem
           <p>Si se desactiva, este cupón aplica sin descuento adicional por transferencia.</p>
         </> : <>
           <Label>Tipo de aviso<select aria-label="Tipo de aviso" value={form.kind || "general"} onChange={e => setForm({...form,kind:e.target.value as "general" | "free_shipping"})}><option value="general">General</option><option value="free_shipping">Envío gratis (se oculta si el beneficio no está disponible)</option></select></Label>{field("Mensaje", "message")}{form.kind === "free_shipping" && <div className="space-y-2">
-            <p className="text-sm">El monto se toma de Envíos. El aviso se muestra cuando el beneficio está disponible.</p>
+            <p className="text-sm">El monto se edita en Sistema → Configuración → E-commerce → Umbral de Envío Gratis. Insertalo en el mensaje para que se actualice automáticamente.</p>
             <Button type="button" variant="outline" disabled={busy || form.message.includes("{{free_shipping_threshold}}")}
               onClick={() => setForm(previous => ({ ...previous, message: [previous.message.trim(), "{{free_shipping_threshold}}"].filter(Boolean).join(" ") }))}>
               Insertar monto de envío gratis

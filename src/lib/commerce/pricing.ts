@@ -65,7 +65,7 @@ export function calculateQuote(
   }
   transferDiscount = Math.round(transferDiscount);
   const netProducts = subtotal - couponDiscount;
-  const shipping = shippingRate === null ? null : threshold !== null && netProducts > cents(threshold) ? 0 : cents(shippingRate);
+  const shipping = shippingRate === null ? null : threshold !== null && netProducts >= cents(threshold) ? 0 : cents(shippingRate);
   return {
     subtotal: subtotal / 100, couponDiscount: couponDiscount / 100, netProducts: netProducts / 100,
     transferDiscount: transferDiscount / 100, discount: (couponDiscount + transferDiscount) / 100,

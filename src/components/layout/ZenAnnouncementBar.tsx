@@ -33,7 +33,7 @@ export default function ZenAnnouncementBar() {
   const visibleNotices = notices.filter(notice => threshold !== null || (notice.kind !== "free_shipping" && !notice.message.includes("{{free_shipping_threshold}}")));
   if (!visibleNotices.length) return null;
   const rotating = visibleNotices.length > 1;
-  const text = (notice: Notice) => notice.message.split("{{free_shipping_threshold}}").join( threshold === null ? "" : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(threshold));
+  const text = (notice: Notice) => notice.message.replace(/superior a (?=\{\{free_shipping_threshold\}\})/gi, "desde ").split("{{free_shipping_threshold}}").join( threshold === null ? "" : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(threshold));
 
   const group = (key: string) => (
     <div key={key} className="zen-announcement-group" aria-hidden={key === "copy"}>

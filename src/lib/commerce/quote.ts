@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ProductsRepository } from "@/lib/repositories/products.repository";
 import { resolveCheckoutItems } from "@/lib/payments/checkout-catalog";
 import { calculateQuote, postalRegion, QuoteError, type Coupon } from "./pricing";
+import { readFreeShippingThreshold } from "./free-shipping";
 import type { z } from "zod";
 import type { quoteSchema } from "./schemas";
 
@@ -19,13 +20,10 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
     if (availabilityError) throw availabilityError;
     if (!available) throw new QuoteError("El cupón no está disponible o agotó sus usos.");
   }
-  const { data: config, error: configError } = await db.from("system_config").select("config_value").eq("config_key", "free_shipping_threshold").maybeSingle();
-  if (configError) throw configError;
-  const threshold = config ? Number(config.config_value) : null;
-  if (threshold !== null && (!Number.isFinite(threshold) || threshold < 0)) throw new QuoteError("El umbral de envío no está configurado correctamente.");
+  const threshold = await readFreeShippingThreshold(db);
   const region = input.postalCode ? postalRegion(input.postalCode) : null;
   const productsQuote = calculateQuote(items, coupon, false, {}, null, threshold);
-  const qualifiesFree = threshold !== null && productsQuote.netProducts > threshold;
+  const qualifiesFree = threshold !== null && productsQuote.netProducts >= threshold;
   let rate: number | null = null, zoneName: string | null = null, carrierName: string | null = null;
   if (region) {
     const { data: zone, error } = await db.from("shipping_zones").select("id,name,is_active,regional_rate,carrier_id").eq("region_key", region).single();
