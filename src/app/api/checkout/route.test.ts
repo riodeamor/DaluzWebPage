@@ -5,6 +5,7 @@ import type { CartItem } from "@/lib/services/checkout.service";
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
+  threshold: "5000",
   existingOrder: null as Record<string, unknown> | null,
   dbError: null as Record<string, unknown> | null,
   coupon: null as Record<string, unknown> | null,
@@ -25,18 +26,29 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({ auth: { getUser: mocks.getUser } }),
 }));
 vi.mock("next/headers", () => ({ cookies: () => ({ get: vi.fn() }) }));
-vi.mock("@/lib/auth/helpers", () => ({ getServiceClient: () => ({
-  rpc: mocks.rpc,
-  from: (table: string) => {
-    const builder = {
-      select: () => builder, eq: () => builder, update: () => builder,
-      maybeSingle: async () => ({ data: table === "system_config" ? { config_value: "5000" } : mocks.existingOrder, error: mocks.dbError }),
-      single: async () => ({ data: table === "coupons" ? mocks.coupon : { id: "zone1", name: "Córdoba", is_active: true, regional_rate: 500, carrier_id: null }, error: null }),
-      then: (resolve: (result: unknown) => unknown) => resolve({ data: null, error: null }),
-    };
-    return builder;
-  },
-}) }));
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
+vi.mock("@/lib/auth/helpers", () => {
+  const getServiceClient = () => ({
+    rpc: mocks.rpc,
+    from: (table: string) => {
+      const builder = {
+        select: () => builder, eq: () => builder,
+        update: (values: { config_value?: string }) => {
+          if (table === "system_config" && values.config_value !== undefined) mocks.threshold = values.config_value;
+          return builder;
+        },
+        maybeSingle: async () => ({ data: table === "system_config" ? { config_value: mocks.threshold, category: "ecommerce", value_type: "number", is_sensitive: false } : mocks.existingOrder, error: mocks.dbError }),
+        single: async () => ({ data: table === "coupons" ? mocks.coupon : { id: "zone1", name: "Córdoba", is_active: true, regional_rate: 500, carrier_id: null }, error: null }),
+        then: (resolve: (result: unknown) => unknown) => resolve({ data: null, error: null }),
+      };
+      return builder;
+    },
+  });
+  return {
+    getServiceClient,
+    requireAdmin: async () => ({ ok: true, user: { id: "admin" }, supabase: getServiceClient() }),
+  };
+});
 vi.mock("@/lib/repositories/products.repository", () => ({
   ProductsRepository: class { findManyByIds = mocks.findManyByIds; },
 }));
@@ -60,6 +72,9 @@ vi.mock("@/lib/email/notifications", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 
 import { POST } from "./route";
+import { PUT as updateConfig } from "@/app/api/admin/system/config/route";
+import { POST as quoteCart } from "@/app/api/cart/quote/route";
+import { GET as getShippingPolicy } from "@/app/api/public/shipping-policy/route";
 
 const product: CheckoutProduct = {
   id: "p1", name: "Formula", status: "active", currency: "ARS", price: 1000,
@@ -89,6 +104,7 @@ function expectNoOrder() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.threshold = "5000";
   mocks.existingOrder = null; mocks.dbError = null; mocks.coupon = null; mocks.couponAvailable = true; mocks.reserveError = null;
   mocks.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "coupon_available" ? mocks.couponAvailable : null, error: name === "reserve_order_coupon" ? mocks.reserveError : null }));
   mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
@@ -212,5 +228,41 @@ describe("Tirada 4 checkout", () => {
   it("no reutiliza una clave de otro carrito", async () => {
     mocks.existingOrder = { id: "o1", checkout_fingerprint: "otro", checkout_ready: true };
     expect((await POST(request())).status).toBe(409); expectNoOrder();
+  });
+});
+
+describe("Umbral de envío gratis desde el admin", () => {
+  it("propaga la edición al aviso, al carrito y al checkout", async () => {
+    const cart = [{ ...item, price: 80000, quantity: 1 }];
+    mocks.findManyByIds.mockResolvedValue([{ ...product, price: 80000 }]);
+    mocks.coupon = { id: "c1", code: "ENVIO", type: "fixed", value: 3000, minimum_purchase: 0, expires_at: null, is_active: true };
+    const getQuote = async (couponCode?: string) => {
+      const response = await quoteCart(new Request("http://localhost/api/cart/quote", {
+        method: "POST",
+        body: JSON.stringify({ items: cart, postalCode: "5000", couponCode }),
+      }));
+      expect(response.status).toBe(200);
+      return (await response.json()).quote;
+    };
+    const setThreshold = async (config_value: number) => {
+      const response = await updateConfig(new NextRequest("http://localhost/api/admin/system/config", {
+        method: "PUT",
+        body: JSON.stringify({ updates: [{ config_key: "free_shipping_threshold", config_value }] }),
+      }));
+      expect(response.status).toBe(200);
+      expect((await response.json()).results).toMatchObject([{ success: true }]);
+      expect(await (await getShippingPolicy()).json()).toEqual({ freeShippingThreshold: config_value });
+    };
+
+    await setThreshold(77000);
+    expect(await getQuote()).toMatchObject({ netProducts: 80000, shipping: 0 });
+    expect(await getQuote("ENVIO")).toMatchObject({ netProducts: 77000, shipping: 0, total: 77000 });
+    await setThreshold(78000);
+    expect(await getQuote("ENVIO")).toMatchObject({ netProducts: 77000, shipping: 500, total: 77500 });
+
+    const checkout = await POST(request("mercadopago", cart, { couponCode: "ENVIO", expectedTotal: 77000 }));
+    expect(checkout.status).toBe(409);
+    expect((await checkout.json()).error).toContain("El total cambió");
+    expectNoOrder();
   });
 });
