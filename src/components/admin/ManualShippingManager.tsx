@@ -101,6 +101,10 @@ function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; 
     <h3 className="font-medium">{row?.name || (row ? names[kind] : "Nuevo registro")}</h3>
     {isUnquilloOrigin && !draft.postal_code && <Button type="button" variant="outline"
       onClick={() => change("postal_code", "5109")}>Completar CP 5109 de Unquillo</Button>}
+    {kind === "points" && row && String(row.city).trim().toLowerCase() === "río ceballos" &&
+      !draft.address && !draft.postal_code && <Button type="button" variant="outline" onClick={() => {
+        setDraft(previous => ({ ...previous, address: "Av. San Martín 4444", postal_code: "5111", is_active: false }));
+      }}>Precargar Correo Argentino de Río Ceballos como lugar de salida</Button>}
     {kind === "services" && !row && <Button type="button" variant="outline" onClick={() => {
       const carrier = data.carriers?.find(item => item.code === "correo_argentino");
       setDraft(previous => ({
