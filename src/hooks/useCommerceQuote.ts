@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Quote } from "@/lib/commerce/pricing";
 import type { CartItem } from "@/contexts/CartContext";
-export function useCommerceQuote(items: CartItem[], postalCode: string, couponCode: string, paymentMethod: "mercadopago" | "bank_transfer" = "mercadopago", deliveryServiceId?: string) {
+export function useCommerceQuote(items: readonly Pick<CartItem, "productId" | "variantId" | "name" | "price" | "quantity">[], postalCode: string, couponCode: string, paymentMethod: "mercadopago" | "bank_transfer" = "mercadopago", deliveryServiceId?: string) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const refresh = () => setRevision(value => value + 1);

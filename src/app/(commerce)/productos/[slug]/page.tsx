@@ -1,5 +1,7 @@
 "use client";
 
+import ProductShippingQuote from "@/components/commerce/ProductShippingQuote";
+
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
@@ -1157,6 +1159,14 @@ export default function ProductDetailPage() {
                     Agregar al carrito
                   </Button>
                 </div>
+
+                <ProductShippingQuote item={{
+                  productId: product.id,
+                  variantId: (selectedVariant ?? product.product_variants?.[0])?.id,
+                  name: product.name,
+                  price: (selectedVariant ?? product.product_variants?.[0])?.price || product.price,
+                  quantity,
+                }} />
 
                 <div className="flex gap-2">
                   <Button
