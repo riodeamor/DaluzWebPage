@@ -4,6 +4,9 @@ import type { CartItem } from "@/lib/services/checkout.service";
 import type { CheckoutProduct } from "@/lib/payments/checkout-catalog";
 import { quoteDeliveryOptions } from "./delivery-options";
 import { QuoteError, type Coupon } from "./pricing";
+import type { ShippingBox } from "./shipping-parcels";
+
+const paqArMinimum: ShippingBox["outside"] = [16, 11, 0.5];
 
 type Service = Parameters<typeof quoteDeliveryOptions>[0]["services"][number];
 
@@ -23,7 +26,7 @@ export async function quoteConfiguredDelivery(db: SupabaseClient, input: {
   if (!policy?.enabled || !policy.default_dispatch_point_id) return null;
 
   const { data, error } = await db.from("shipping_services").select(
-    "id,name,modality,branch_name,branch_address,branch_postal_code,eligible_for_free_shipping,volumetric_divisor,origin:shipping_dispatch_points!inner(is_active),carrier:shipping_carriers!inner(is_active),region:shipping_regions!inner(is_active,coverage),rates:shipping_manual_rates(id,weight_from_g,weight_to_g,rate_ars,is_active)",
+    "id,name,modality,branch_name,branch_address,branch_postal_code,eligible_for_free_shipping,volumetric_divisor,origin:shipping_dispatch_points!inner(is_active),carrier:shipping_carriers!inner(is_active,code),region:shipping_regions!inner(is_active,coverage),rates:shipping_manual_rates(id,weight_from_g,weight_to_g,rate_ars,is_active)",
   ).eq("is_active", true).eq("dispatch_point_id", policy.default_dispatch_point_id)
     .eq("origin.is_active", true).eq("carrier.is_active", true).eq("region.is_active", true);
   if (error) throw error;
@@ -37,10 +40,13 @@ export async function quoteConfiguredDelivery(db: SupabaseClient, input: {
       !rule.province && !rule.city && rule.postal_from !== null && rule.postal_to !== null &&
       postal >= rule.postal_from && postal <= rule.postal_to)) continue;
     if (!Number.isFinite(Number(row.volumetric_divisor)) || Number(row.volumetric_divisor) <= 0) continue;
+    const carrier = Array.isArray(row.carrier) ? row.carrier[0] : row.carrier;
+    const minimumParcelDimensions = /^correo[-_]argentino$/i.test(carrier?.code ?? "") ? paqArMinimum : undefined;
     const base = {
       id: row.id, name: row.name,
       eligibleForFreeShipping: policy.free_shipping_enabled && row.eligible_for_free_shipping,
       volumetricDivisor: Number(row.volumetric_divisor),
+      minimumParcelDimensions,
       rates: row.rates.filter(rate => rate.is_active && rate.rate_ars !== null &&
         rate.weight_from_g !== null && rate.weight_to_g !== null).map(rate => ({
         id: rate.id, fromG: rate.weight_from_g, toG: rate.weight_to_g, amountArs: Number(rate.rate_ars),

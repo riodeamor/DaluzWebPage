@@ -6,11 +6,12 @@ afterEach(() => vi.unstubAllEnvs());
 
 it("loads configured postal services and rejects a stale selection after a rate change", async () => {
   vi.stubEnv("DALUZ_PARCEL_DELIVERY", "1");
-  const rate = { id: "rate", weight_from_g: 0, weight_to_g: 500, rate_ars: 3000, is_active: true };
+  const rate = { id: "rate", weight_from_g: 0, weight_to_g: 1000, rate_ars: 3000, is_active: true };
   const row = {
     id: "pickup", name: "Sucursal", modality: "branch",
     branch_name: "Retiro de prueba", branch_address: "Calle 123", branch_postal_code: "5111",
     eligible_for_free_shipping: true, volumetric_divisor: 5000,
+    carrier: { code: "andreani" },
     region: { coverage: [{ province: null, city: null, postal_from: 5109, postal_to: 5111 }] },
     rates: [rate],
   };
@@ -38,6 +39,11 @@ it("loads configured postal services and rejects a stale selection after a rate 
   expect(services.eq).toHaveBeenCalledWith("dispatch_point_id", "origin");
   expect(await quoteConfiguredDelivery(db, { ...input, postalCode: "5000" })).toEqual([]);
   const selected = requireDeliverySelection(options, "pickup", options[0].quoteToken);
+  expect(selected.parcels[0].boxId).toBe("small");
+  row.carrier.code = "correo-argentino";
+  const paqAr = (await quoteConfiguredDelivery(db, input))!;
+  expect(paqAr[0].parcels[0].boxId).toBe("medium");
+  row.carrier.code = "andreani";
   rate.rate_ars = 3500;
   const refreshed = (await quoteConfiguredDelivery(db, input))!;
   expect(() => requireDeliverySelection(refreshed, "pickup", selected.quoteToken)).toThrow("cambió");

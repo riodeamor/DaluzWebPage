@@ -3,7 +3,7 @@ import { planShippingParcels, priceShippingParcels, type ParcelRate, type Shippi
 
 type CartLine = { productId: string; variantId?: string | null; quantity: number; price?: number };
 type CatalogEntry = { id: string; dimensions: unknown };
-type Service = { id: string; volumetricDivisor: number | null; rates: readonly ParcelRate[]; addDeclaredValueProtection?: boolean };
+type Service = { id: string; volumetricDivisor: number | null; rates: readonly ParcelRate[]; addDeclaredValueProtection?: boolean; minimumParcelDimensions?: ShippingBox["outside"] };
 
 export function quoteCartParcels(
   items: readonly CartLine[],
@@ -18,11 +18,13 @@ export function quoteCartParcels(
     ...(readShippingSpec(byId.get(item.productId), item.variantId ?? null) ??
       { weightG: null, dimensions: null }),
   }));
-  const plans = [boxes, ...boxes.map(box => [box])]
-    .map(available => planShippingParcels(lines, available))
-    .filter(plan => plan !== null);
-
   return services.flatMap(service => {
+    const minimum = service.minimumParcelDimensions?.slice().sort((a, b) => a - b);
+    const eligibleBoxes = minimum ? boxes.filter(box => box.outside.slice().sort((a, b) => a - b)
+      .every((side, index) => side >= minimum[index])) : boxes;
+    const plans = [eligibleBoxes, ...eligibleBoxes.map(box => [box])]
+      .map(available => planShippingParcels(lines, available))
+      .filter(plan => plan !== null);
     const includeProtection = service.addDeclaredValueProtection === true;
     if (includeProtection && items.some(item => item.price === undefined)) return [];
     const [quote] = plans
