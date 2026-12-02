@@ -59,4 +59,30 @@ it("loads configured postal services and rejects a stale selection after a rate 
   expect((await quoteConfiguredDelivery(db, wholesale))![0].parcels).toMatchObject([
     { boxId: "wholesale", weightG: 2750, dimensions: [36, 26, 21] },
   ]);
+
+  // Replay only the quoted packages. These points do not establish commercial weight brackets.
+  row.carrier.code = "correo-argentino";
+  row.region.coverage[0].postal_from = 5000;
+  row.region.coverage[0].postal_to = 5000;
+  row.branch_postal_code = "5000";
+  const pilot = { ...wholesale, postalCode: "5000", threshold: null,
+    items: [{ ...wholesale.items[0], price: 1000 }],
+  };
+  for (const [modality, largeAmount, wholesaleAmount] of [
+    ["domicile", 9921, 13505],
+    ["branch", 6165, 8395],
+  ] as const) {
+    row.modality = modality;
+    row.rates = [
+      { ...rate, id: "large-1220", weight_from_g: 1600, weight_to_g: 1601, rate_ars: largeAmount },
+      { ...rate, id: "large-1720", weight_from_g: 1720, weight_to_g: 1721, rate_ars: largeAmount },
+      { ...rate, id: "wholesale-2750", weight_from_g: 3932, weight_to_g: 3933, rate_ars: wholesaleAmount },
+    ];
+    const quoted = (await quoteConfiguredDelivery(db, pilot))!;
+    expect(quoted).toMatchObject([{
+      modality, customerShippingArs: wholesaleAmount,
+      parcels: [{ boxId: "wholesale", weightG: 2750, billableWeightG: 3932 }],
+    }]);
+    expect(requireDeliverySelection(quoted, row.id, quoted[0].quoteToken).customerShippingArs).toBe(wholesaleAmount);
+  }
 });
