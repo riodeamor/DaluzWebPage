@@ -9,14 +9,14 @@ type Data = Record<string, Row[]>;
 type Field = { key: string; label: string; type?: "number" | "checkbox" | "date" | "select" | "coverage"; options?: string; choices?: [string, string][] };
 const active: Field = { key: "is_active", label: "Activo (sólo con datos confirmados)", type: "checkbox" };
 const fields: Record<ManualKind, Field[]> = {
-  points: [{ key: "name", label: "Nombre" }, { key: "province", label: "Provincia" }, { key: "city", label: "Localidad" }, { key: "address", label: "Dirección confirmada" }, { key: "postal_code", label: "Código postal / CPA" }, active],
+  points: [{ key: "name", label: "Nombre" }, { key: "province", label: "Provincia" }, { key: "city", label: "Localidad" }, { key: "address", label: "Dirección desde donde salen los pedidos" }, { key: "postal_code", label: "Código postal / CPA" }, active],
   regions: [{ key: "name", label: "Nombre" }, { key: "coverage", label: "Cobertura", type: "coverage" }, active],
-  services: [{ key: "name", label: "Nombre" }, { key: "region_id", label: "Región", type: "select", options: "regions" }, { key: "dispatch_point_id", label: "Punto de despacho", type: "select", options: "points" }, { key: "carrier_id", label: "Transportista", type: "select", options: "carriers" }, { key: "modality", label: "Modalidad", type: "select", choices: [["domicile", "Domicilio"], ["branch", "Sucursal"]] }, { key: "branch_name", label: "Nombre de sucursal" }, { key: "branch_address", label: "Dirección de sucursal" }, { key: "branch_postal_code", label: "CP de sucursal" }, { key: "oca_coverage_reference", label: "OCA: referencia de cobertura cuando Andreani y Correo Argentino no llegan" }, { key: "eligible_for_free_shipping", label: "Servicio elegible para envío gratis", type: "checkbox" }, active],
+  services: [{ key: "name", label: "Nombre" }, { key: "region_id", label: "Región", type: "select", options: "regions" }, { key: "dispatch_point_id", label: "Desde dónde sale el pedido", type: "select", options: "points" }, { key: "carrier_id", label: "Transportista", type: "select", options: "carriers" }, { key: "modality", label: "Cómo recibe el pedido el cliente", type: "select", choices: [["domicile", "Envío a domicilio"], ["branch", "Retiro en sucursal"]] }, { key: "branch_name", label: "Nombre de sucursal" }, { key: "branch_address", label: "Dirección de sucursal" }, { key: "branch_postal_code", label: "CP de sucursal" }, { key: "oca_coverage_reference", label: "OCA: referencia de cobertura cuando Andreani y Correo Argentino no llegan" }, { key: "eligible_for_free_shipping", label: "Servicio elegible para envío gratis", type: "checkbox" }, active],
   rates: [{ key: "service_id", label: "Servicio", type: "select", options: "services" }, { key: "weight_from_g", label: "Peso desde (g, incluido)", type: "number" }, { key: "weight_to_g", label: "Peso hasta (g, excluido)", type: "number" }, { key: "rate_ars", label: "Tarifa manual confirmada (ARS)", type: "number" }, { key: "confirmed_reference", label: "Referencia del precio confirmado" }, { key: "confirmed_on", label: "Fecha de confirmación", type: "date" }, active],
   weights: [{ key: "product_id", label: "Producto", type: "select", options: "products" }, { key: "variant_id", label: "Variante (si corresponde)", type: "select", options: "variants" }, { key: "weight_g", label: "Peso nuevo confirmado por unidad (g)", type: "number" }, active],
-  policy: [{ key: "default_dispatch_point_id", label: "Origen predeterminado para pedidos nuevos", type: "select", options: "points" }, { key: "packaging_weight_g", label: "Embalaje adicional por pedido (g, confirmado)", type: "number" }, { key: "enabled", label: "Habilitar modelo manual", type: "checkbox" }, { key: "free_shipping_enabled", label: "Activar beneficio de envío gratis", type: "checkbox" }, { key: "free_shipping_threshold_ars", label: "Envío gratis desde (ARS, inclusive)", type: "number" }],
+  policy: [{ key: "default_dispatch_point_id", label: "Lugar de salida habitual para pedidos nuevos", type: "select", options: "points" }, { key: "packaging_weight_g", label: "Embalaje adicional por pedido (g, confirmado)", type: "number" }, { key: "enabled", label: "Habilitar modelo manual", type: "checkbox" }, { key: "free_shipping_enabled", label: "Activar beneficio de envío gratis", type: "checkbox" }, { key: "free_shipping_threshold_ars", label: "Envío gratis desde (ARS, inclusive)", type: "number" }],
 };
-const names: Record<ManualKind, string> = { points: "Puntos de despacho", regions: "Zonas de envío", services: "Servicios", rates: "Tarifas de envío", weights: "Pesos por producto", policy: "Política y embalaje" };
+const names: Record<ManualKind, string> = { points: "Desde dónde salen tus pedidos", regions: "Zonas de envío", services: "Servicios", rates: "Tarifas de envío", weights: "Pesos por producto", policy: "Política y embalaje" };
 function blank(kind: ManualKind): Record<string, unknown> {
   return Object.fromEntries(fields[kind].map(f => [f.key, f.type === "checkbox" ? false : f.type === "coverage" ? [] : f.key === "modality" ? "domicile" : f.key === "free_shipping_threshold_ars" ? 90000 : null]));
 }
@@ -79,6 +79,7 @@ function CoverageSearch({ onSelect }: { onSelect: (place: PlaceSuggestion) => vo
 }
 
 function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; row?: Row; defaults?: Record<string, unknown>; data: Data; saved: () => Promise<void>; cancel?: () => void }) {
+  const isUnquilloOrigin = kind === "points" && row?.name?.trim().toLowerCase() === "unquillo" && String(row.city).trim().toLowerCase() === "unquillo";
   const [draft, setDraft] = useState<Record<string, unknown>>(() => row ? Object.fromEntries(fields[kind].map(f => [f.key, row[f.key] ?? null])) : { ...blank(kind), ...defaults });
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const change = (key: string, value: unknown) => setDraft(previous => ({ ...previous, [key]: value,
@@ -98,6 +99,22 @@ function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; 
   };
   return <form onSubmit={e => { e.preventDefault(); void save(); }} className="space-y-3 rounded border p-4">
     <h3 className="font-medium">{row?.name || (row ? names[kind] : "Nuevo registro")}</h3>
+    {isUnquilloOrigin && !draft.postal_code && <Button type="button" variant="outline"
+      onClick={() => change("postal_code", "5109")}>Completar CP 5109 de Unquillo</Button>}
+    {kind === "services" && !row && <Button type="button" variant="outline" onClick={() => {
+      const carrier = data.carriers?.find(item => item.code === "correo_argentino");
+      setDraft(previous => ({
+        ...previous,
+        name: "Correo Argentino · Retiro en Unquillo",
+        carrier_id: carrier?.id ?? null,
+        modality: "branch",
+        branch_name: "Correo Argentino · Unquillo",
+        branch_address: "Av. San Martín 2035, Unquillo, Córdoba",
+        branch_postal_code: "5109",
+        is_active: false,
+      }));
+    }}>Precargar sucursal de Correo Argentino en Unquillo</Button>}
+    {kind === "services" && <p className="text-sm">Una sucursal de retiro es el destino del cliente. Habilitá la opción cuando hayas confirmado la cobertura y la tarifa.</p>}
     <fieldset disabled={busy} className="space-y-3">{fields[kind].map(field => {
       const options: Row[] = field.options === "variants" ? ((data.products?.find(p => p.id === draft.product_id)?.product_variants || []) as Row[]).map(v => ({ ...v, name: String(v.title) })) : data[field.options || ""] || [];
       if (field.type === "coverage") {
@@ -204,8 +221,10 @@ export default function ManualShippingManager() {
       })}
     </section>}
     {data.policy && <details className="space-y-3 rounded border p-4">
-      <summary className="cursor-pointer font-medium">Origen, pesos y política de envíos</summary>
-      <Button type="button" variant="outline" onClick={() => setCreatingPoint(!creatingPoint)}>Nuevo punto de despacho</Button>
+      <summary className="cursor-pointer font-medium">Desde dónde salen tus pedidos, pesos y reglas de envío</summary>
+      <p className="text-sm">Elegí una vez el lugar de salida habitual. Se usa para los pedidos nuevos. Las sucursales donde retiran los clientes se cargan en las opciones de entrega de cada zona.</p>
+      <p className="text-sm">Lugar de salida habitual: {data.points?.find(point => point.id === data.policy?.[0]?.default_dispatch_point_id)?.name ?? "Sin configurar"}.</p>
+      <Button type="button" variant="outline" onClick={() => setCreatingPoint(!creatingPoint)}>Agregar lugar de salida</Button>
       {creatingPoint && <Form kind="points" data={data} saved={load} cancel={() => setCreatingPoint(false)} />}
       {(data.points || []).map(row => <Form key={String(row.id) + "-" + row.version} kind="points" row={row} data={data} saved={load} />)}
       <Button type="button" variant="outline" onClick={() => setCreatingWeight(!creatingWeight)}>Nuevo peso por producto</Button>
