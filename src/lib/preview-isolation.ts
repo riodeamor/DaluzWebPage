@@ -2,7 +2,8 @@ export const DISABLED_IN_REHEARSAL = 'DISABLED_ADMIN_SEO_REHEARSAL';
 
 export function isDeliveryRehearsal() {
   return process.env.VERCEL_ENV === 'preview' &&
-    process.env.VERCEL_GIT_COMMIT_REF === 'codex/entrega-admin-seo-delivered';
+    ['codex/entrega-admin-seo-delivered', 'codex/admin-tarifas-postales']
+    .includes(process.env.VERCEL_GIT_COMMIT_REF ?? '');
 }
 
 export function businessIntegrationDisabled(secret?: string) {
