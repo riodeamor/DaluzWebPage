@@ -47,4 +47,21 @@ it("loads configured postal services and rejects a stale selection after a rate 
   rate.rate_ars = 3500;
   const refreshed = (await quoteConfiguredDelivery(db, input))!;
   expect(() => requireDeliverySelection(refreshed, "pickup", selected.quoteToken)).toThrow("cambió");
+
+  rate.weight_to_g = 5000;
+  const wholesale = {
+    ...input,
+    items: [{ ...input.items[0], quantity: 20 }],
+    products: [{ ...input.products[0],
+      dimensions: { length_cm: 14, width_cm: 7, height_cm: 4, shipping_weights: { content_g: 100, container_g: 25 } },
+    }],
+  };
+  expect((await quoteConfiguredDelivery(db, wholesale))![0].parcels).not.toContainEqual(
+    expect.objectContaining({ boxId: "wholesale" }),
+  );
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://pdxgpfnxsewulpieqdrf.supabase.co");
+  expect((await quoteConfiguredDelivery(db, wholesale))![0].parcels).toMatchObject([
+    { boxId: "wholesale", weightG: 2750, dimensions: [36, 26, 21] },
+  ]);
 });

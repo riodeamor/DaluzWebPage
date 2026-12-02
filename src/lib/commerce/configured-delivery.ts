@@ -3,10 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CartItem } from "@/lib/services/checkout.service";
 import type { CheckoutProduct } from "@/lib/payments/checkout-catalog";
 import { quoteDeliveryOptions } from "./delivery-options";
+import { deliveryRehearsalEnabled } from "./delivery-rehearsal";
 import { QuoteError, type Coupon } from "./pricing";
 import type { ShippingBox } from "./shipping-parcels";
 
 const paqArMinimum: ShippingBox["outside"] = [16, 11, 0.5];
+const wholesaleRehearsalBox: ShippingBox = {
+  id: "wholesale", inside: [35, 25, 20], outside: [36, 26, 21], emptyWeightG: 250,
+};
 
 type Service = Parameters<typeof quoteDeliveryOptions>[0]["services"][number];
 
@@ -65,6 +69,8 @@ export async function quoteConfiguredDelivery(db: SupabaseClient, input: {
       { id: "small", inside: [8, 8, 8], outside: [10, 10, 10], emptyWeightG: 150 },
       { id: "medium", inside: [15, 12, 9], outside: [17, 14, 11], emptyWeightG: 180 },
       { id: "large", inside: [18, 18, 18], outside: [20, 20, 20], emptyWeightG: 220 },
+      // Estimated exterior and tare until the assembled Packsafe box is measured.
+      ...(deliveryRehearsalEnabled() ? [wholesaleRehearsalBox] : []),
     ],
   });
   return options.map(option => ({
