@@ -19,6 +19,7 @@ FROM (VALUES
 WHERE NOT EXISTS (
   SELECT 1 FROM public.shipping_dispatch_points AS existing
   WHERE lower(trim(existing.name)) = lower(candidate.name)
+     OR (candidate.postal_code = '5111' AND lower(trim(existing.name)) = 'río ceballos' AND lower(trim(existing.city)) = 'río ceballos')
      OR (lower(trim(existing.city)) = lower(candidate.city)
          AND lower(trim(existing.address)) = lower(candidate.address))
 );
