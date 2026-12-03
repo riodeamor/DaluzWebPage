@@ -248,6 +248,9 @@ export default function TesorosDaLuzPage() {
             <li><strong>Compra en la Web:</strong> Se acredita automáticamente en tu perfil de usuario una vez confirmado tu pedido.</li>
             <li><strong>Compra Externa (Showroom / WhatsApp):</strong> Creá tu cuenta en la web y validamos tu acceso enviándonos por WhatsApp tu email junto a una foto del producto, número de lote o palabra clave.</li>
           </ul>
+          <Link href="/mis-tesoros" className="inline-flex min-h-11 items-center font-semibold text-brand-primary underline underline-offset-4">
+            Entrar a Mis Tesoros
+          </Link>
         </section>
 
         <hr className="border-brand-primary/30" />
