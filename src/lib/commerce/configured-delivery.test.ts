@@ -99,6 +99,11 @@ it("loads configured postal services and rejects a stale selection after a rate 
     expect(() => requireDeliverySelection(quoted, "branch", pickup.quoteToken)).toThrow("cambió");
   }
   expect(await quoteConfiguredDelivery(db, { ...pilot, postalCode: "5001" })).toBeNull();
+  expect(await quoteConfiguredDelivery(db, {
+    ...pilot,
+    items: [...pilot.items, { ...pilot.items[0], productId: "unmeasured", quantity: 1 }],
+    products: [...pilot.products, { ...pilot.products[0], id: "unmeasured", dimensions: null }],
+  })).toBeNull();
 
   const coupon: NonNullable<typeof input.coupon> = {
     id: "pilot", code: "PILOT", type: "fixed", value: 3000,

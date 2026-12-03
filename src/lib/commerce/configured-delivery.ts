@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CartItem } from "@/lib/services/checkout.service";
 import type { CheckoutProduct } from "@/lib/payments/checkout-catalog";
+import { readShippingSpec } from "@/lib/products/shipping-spec";
 import { quoteDeliveryOptions } from "./delivery-options";
 import { QuoteError, type Coupon } from "./pricing";
 import type { ShippingBox } from "./shipping-parcels";
@@ -19,6 +20,11 @@ export async function quoteConfiguredDelivery(db: SupabaseClient, input: {
 }) {
   // Roll out independently of the existing regional checkout.
   if (process.env.DALUZ_PARCEL_DELIVERY !== "1") return null;
+
+  const dimensionsByProduct = new Map(input.products.map(product => [product.id, product.dimensions]));
+  if (input.items.some(item => !readShippingSpec(dimensionsByProduct.get(item.productId), item.variantId ?? null))) {
+    return null;
+  }
 
   const { data: policy, error: policyError } = await db.from("shipping_policy")
     .select("enabled,default_dispatch_point_id,free_shipping_enabled").eq("id", true).maybeSingle();
