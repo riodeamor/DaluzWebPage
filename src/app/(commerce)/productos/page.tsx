@@ -246,7 +246,6 @@ function ProductsContent() {
       installments6Enabled: product.installments_6_enabled,
     });
 
-    toast.success(`${product.name} agregado al carrito`);
   };
 
   const clearFilters = () => {

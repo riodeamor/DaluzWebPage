@@ -3588,3 +3588,86 @@ a:focus-visible .product-card-title { color: #97000D !important; }
   text-transform: uppercase;
   box-shadow: 0 4px 10px rgba(74, 13, 16, .18);
 }
+
+/* Extend the sidebar cart's storefront styling through checkout. */
+.checkout-page {
+  background: linear-gradient(180deg, #4a0d10, #230507);
+  color: #fff2e9;
+  font-family: var(--font-montserrat), Montserrat, sans-serif;
+}
+
+.checkout-page .checkout-ui,
+.cart-add-confirmation {
+  font-family: var(--font-montserrat), Montserrat, sans-serif;
+}
+
+.checkout-page p,
+.cart-add-confirmation p {
+  font-family: var(--font-montserrat), Montserrat, sans-serif !important;
+  font-size: inherit;
+}
+
+.commerce-panel,
+.cart-add-confirmation {
+  background: linear-gradient(135deg, #4a0d10 0%, #7d1d2b 58%, #97000d 100%);
+  border: 1px solid #fff2e940;
+  border-radius: 0 15px;
+  color: #fff2e9;
+  color-scheme: dark;
+}
+
+.cart-add-confirmation {
+  box-shadow: 0 8px 24px #23050780;
+}
+
+.commerce-primary,
+.checkout-page .commerce-controls button {
+  background: #97000d;
+  color: #fff2e9;
+  border-radius: 0 15px;
+  font-family: var(--font-montserrat), Montserrat, sans-serif;
+}
+
+.commerce-primary:hover,
+.checkout-page .commerce-controls button:hover {
+  background: #670b16;
+}
+
+.checkout-page .commerce-controls button + button {
+  margin-inline-start: 0.25rem;
+  border-color: #fff2e9;
+}
+
+.checkout-panel .checkout-field,
+.checkout-page .commerce-controls input {
+  background: #4a0d1080;
+  border: 1px solid #fff2e973;
+  border-radius: 8px;
+  color: #fff2e9;
+}
+
+.checkout-panel .checkout-field::placeholder,
+.checkout-page .commerce-controls input::placeholder {
+  color: #fff2e9c9;
+}
+
+.checkout-panel .checkout-field:focus-visible,
+.checkout-page .commerce-controls input:focus-visible,
+.checkout-payment:focus-within {
+  outline: 2px solid #fff2e9;
+  outline-offset: 2px;
+}
+
+.checkout-payment {
+  border-color: #fff2e973;
+  border-radius: 0 15px;
+}
+
+.checkout-payment:has(input:checked) {
+  background: #4a0d1080;
+  border-color: #fff2e9;
+}
+
+.checkout-terms-error {
+  border-color: #ffd4d9;
+}
