@@ -127,20 +127,20 @@ export default function CheckoutPage() {
   // Redirect if cart is empty
   if (items.length === 0 && !loading) {
     return (
-      <div className="min-h-screen bg-admin-bg-primary">
+      <div className="checkout-page min-h-screen">
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-2xl mx-auto text-center">
-            <ShoppingBag className="h-16 w-16 text-admin-text-primary/30 mx-auto mb-4" />
-            <h1 className="text-2xl font-title font-bold text-admin-text-primary mb-2">
+            <ShoppingBag className="h-16 w-16 text-white/60 mx-auto mb-4" />
+            <h1 className="text-2xl font-title font-bold mb-2">
               Tu carrito está vacío
             </h1>
-            <p className="text-admin-text-secondary mb-6">
+            <p className="mb-6">
               Agrega algunos productos a tu carrito antes de proceder al
               checkout.
             </p>
             <Link href="/productos">
               <Button
-                className="bg-admin-bg-secondary hover:bg-admin-bg-secondary/90 text-white font-semibold font-title transition-all"
+                className="commerce-primary font-semibold transition-all"
                 style={{ borderRadius: "0px 15px" }}
               >
                 Ir a productos
@@ -300,21 +300,19 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-admin-bg-primary">
+    <div className="checkout-page min-h-screen">
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
           <Link
             href="/productos"
             className="inline-flex items-center mb-4 transition-colors"
-            style={{ color: "#AE0000" }}
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
             Volver a productos
           </Link>
           <h1
             className="text-3xl font-title font-bold"
-            style={{ color: "#AE0000" }}
           >
             Finalizar compra
           </h1>
@@ -325,15 +323,13 @@ export default function CheckoutPage() {
           <div className="lg:col-span-2 space-y-6">
             {/* Customer Information */}
             <Card
-              className="shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-all"
-              style={{ borderRadius: "0px 15px", backgroundColor: "#F0EACE" }}
+              className="commerce-panel checkout-panel"
             >
               <CardHeader>
                 <CardTitle
-                  className="flex items-center font-title"
-                  style={{ color: "#AE0000" }}
+                  className="flex items-center checkout-ui"
                 >
-                  <User className="h-5 w-5 mr-2" style={{ color: "#AE0000" }} />
+                  <User className="h-5 w-5 mr-2" />
                   Información personal
                 </CardTitle>
               </CardHeader>
@@ -342,7 +338,6 @@ export default function CheckoutPage() {
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Nombre *
                     </label>
@@ -352,14 +347,12 @@ export default function CheckoutPage() {
                         handleInputChange("firstName", e.target.value)
                       }
                       placeholder="Tu nombre"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Apellido *
                     </label>
@@ -369,8 +362,7 @@ export default function CheckoutPage() {
                         handleInputChange("lastName", e.target.value)
                       }
                       placeholder="Tu apellido"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                 </div>
@@ -379,7 +371,6 @@ export default function CheckoutPage() {
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Email *
                     </label>
@@ -390,14 +381,12 @@ export default function CheckoutPage() {
                         handleInputChange("email", e.target.value)
                       }
                       placeholder="tu@email.com"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Teléfono *
                     </label>
@@ -407,8 +396,7 @@ export default function CheckoutPage() {
                         handleInputChange("phone", e.target.value)
                       }
                       placeholder="+54 9 11 1234-5678"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                 </div>
@@ -417,17 +405,14 @@ export default function CheckoutPage() {
 
             {/* Shipping Information */}
             <Card
-              className="shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-all"
-              style={{ borderRadius: "0px 15px", backgroundColor: "#F0EACE" }}
+              className="commerce-panel checkout-panel"
             >
               <CardHeader>
                 <CardTitle
-                  className="flex items-center font-title"
-                  style={{ color: "#AE0000" }}
+                  className="flex items-center checkout-ui"
                 >
                   <MapPin
                     className="h-5 w-5 mr-2"
-                    style={{ color: "#AE0000" }}
                   />
                   Dirección de envío
                 </CardTitle>
@@ -437,7 +422,6 @@ export default function CheckoutPage() {
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Calle *
                     </label>
@@ -447,14 +431,12 @@ export default function CheckoutPage() {
                         handleInputChange("address", e.target.value)
                       }
                       placeholder="E.g., Av. Corrientes"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Número *
                     </label>
@@ -464,8 +446,7 @@ export default function CheckoutPage() {
                         handleInputChange("addressNumber", e.target.value)
                       }
                       placeholder="E.g., 1234"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                 </div>
@@ -474,7 +455,6 @@ export default function CheckoutPage() {
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Ciudad *
                     </label>
@@ -484,14 +464,12 @@ export default function CheckoutPage() {
                         handleInputChange("city", e.target.value)
                       }
                       placeholder="Ciudad"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Provincia *
                     </label>
@@ -501,14 +479,12 @@ export default function CheckoutPage() {
                         handleInputChange("state", e.target.value)
                       }
                       placeholder="Provincia"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                   <div>
                     <label
                       className="text-sm font-medium mb-1 block"
-                      style={{ color: "#AE0000" }}
                     >
                       Código Postal *
                     </label>
@@ -518,8 +494,7 @@ export default function CheckoutPage() {
                         handleInputChange("zipCode", e.target.value)
                       }
                       placeholder="CP"
-                      className="text-admin-text-primary"
-                      style={{ backgroundColor: "#FFFFFF" }}
+                      className="checkout-field"
                     />
                   </div>
                 </div>
@@ -527,7 +502,6 @@ export default function CheckoutPage() {
                 <div>
                   <label
                     className="text-sm font-medium mb-1 block"
-                    style={{ color: "#AE0000" }}
                   >
                     Notas adicionales
                   </label>
@@ -535,8 +509,7 @@ export default function CheckoutPage() {
                     value={form.notes}
                     onChange={(e) => handleInputChange("notes", e.target.value)}
                     placeholder="Instrucciones especiales de entrega (opcional)"
-                    className="text-admin-text-primary"
-                    style={{ backgroundColor: "#FFFFFF" }}
+                    className="checkout-field"
                   />
                 </div>
               </CardContent>
@@ -544,24 +517,21 @@ export default function CheckoutPage() {
 
             {/* Payment Method */}
             <Card
-              className="shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-all"
-              style={{ borderRadius: "0px 15px", backgroundColor: "#F0EACE" }}
+              className="commerce-panel checkout-panel"
             >
               <CardHeader>
                 <CardTitle
-                  className="flex items-center font-title"
-                  style={{ color: "#AE0000" }}
+                  className="flex items-center checkout-ui"
                 >
                   <CreditCard
                     className="h-5 w-5 mr-2"
-                    style={{ color: "#AE0000" }}
                   />
                   Método de pago
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {transferAvailable && (
-                  <p className="text-sm mb-3" style={{ color: "#AE0000" }}>
+                  <p className="text-sm mb-3">
                     Elegí cómo querés pagar:
                   </p>
                 )}
@@ -570,16 +540,7 @@ export default function CheckoutPage() {
                     hacer click y ademas quedan accesibles por teclado y lector
                     de pantalla sin escribir manejo de foco a mano. */}
                 <label
-                  className="flex items-start gap-3 p-4 border cursor-pointer transition-all"
-                  style={{
-                    borderRadius: "0px 15px",
-                    borderColor: "#AE0000",
-                    borderWidth: paymentMethod === "mercadopago" ? 2 : 1,
-                    backgroundColor:
-                      paymentMethod === "mercadopago"
-                        ? "rgba(174, 0, 0, 0.10)"
-                        : "transparent",
-                  }}
+                  className="flex items-start gap-3 p-4 checkout-payment border cursor-pointer transition-all"
                 >
                   <input
                     type="radio"
@@ -591,29 +552,27 @@ export default function CheckoutPage() {
                   />
                   <span
                     className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
-                    style={{ borderColor: "#AE0000" }}
+                    style={{ borderColor: "currentColor" }}
                     aria-hidden="true"
                   >
                     {paymentMethod === "mercadopago" && (
                       <span
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: "#AE0000" }}
+                        style={{ backgroundColor: "currentColor" }}
                       />
                     )}
                   </span>
                   <span className="flex-1">
                     <span className="flex items-center gap-2">
-                      <Shield className="h-5 w-5" style={{ color: "#AE0000" }} />
+                      <Shield className="h-5 w-5" />
                       <span
-                        className="font-semibold font-title"
-                        style={{ color: "#AE0000" }}
+                        className="font-semibold"
                       >
                         Mercado Pago
                       </span>
                     </span>
                     <span
                       className="block text-sm mt-1"
-                      style={{ color: "#AE0000" }}
                     >
                       Tarjeta de crédito, débito o efectivo. Pagás ahora y el
                       pedido queda confirmado al instante.
@@ -623,16 +582,7 @@ export default function CheckoutPage() {
 
                 {transferAvailable && (
                   <label
-                    className="flex items-start gap-3 p-4 border cursor-pointer transition-all mt-3"
-                    style={{
-                      borderRadius: "0px 15px",
-                      borderColor: "#AE0000",
-                      borderWidth: paymentMethod === "bank_transfer" ? 2 : 1,
-                      backgroundColor:
-                        paymentMethod === "bank_transfer"
-                          ? "rgba(174, 0, 0, 0.10)"
-                          : "transparent",
-                    }}
+                    className="flex items-start gap-3 p-4 checkout-payment border cursor-pointer transition-all mt-3"
                   >
                     <input
                       type="radio"
@@ -644,13 +594,13 @@ export default function CheckoutPage() {
                     />
                     <span
                       className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
-                      style={{ borderColor: "#AE0000" }}
+                      style={{ borderColor: "currentColor" }}
                       aria-hidden="true"
                     >
                       {paymentMethod === "bank_transfer" && (
                         <span
                           className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: "#AE0000" }}
+                          style={{ backgroundColor: "currentColor" }}
                         />
                       )}
                     </span>
@@ -658,11 +608,9 @@ export default function CheckoutPage() {
                       <span className="flex items-center gap-2 flex-wrap">
                         <Landmark
                           className="h-5 w-5"
-                          style={{ color: "#AE0000" }}
                         />
                         <span
-                          className="font-semibold font-title"
-                          style={{ color: "#AE0000" }}
+                          className="font-semibold"
                         >
                           Transferencia bancaria
                         </span>
@@ -679,7 +627,6 @@ export default function CheckoutPage() {
                       </span>
                       <span
                         className="block text-sm mt-1"
-                        style={{ color: "#AE0000" }}
                       >
                         Te damos el CBU y tenés 72 horas para transferir. El
                         pedido se confirma cuando recibimos el pago.
@@ -694,11 +641,10 @@ export default function CheckoutPage() {
           {/* Order Summary */}
           <div className="space-y-6">
             <Card
-              className="shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-all"
-              style={{ borderRadius: "0px 15px", backgroundColor: "#F0EACE" }}
+              className="commerce-panel checkout-panel"
             >
               <CardHeader>
-                <CardTitle className="font-title" style={{ color: "#AE0000" }}>
+                <CardTitle className="checkout-ui">
                   Resumen del pedido
                 </CardTitle>
               </CardHeader>
@@ -718,14 +664,12 @@ export default function CheckoutPage() {
                       <div className="flex-1 space-y-1">
                         <h4
                           className="font-medium text-sm line-clamp-2"
-                          style={{ color: "#AE0000" }}
                         >
                           {item.name}
                         </h4>
                         {item.size && (
                           <p
                             className="text-xs"
-                            style={{ color: "#AE0000", opacity: 0.7 }}
                           >
                             {item.size}
                           </p>
@@ -733,13 +677,11 @@ export default function CheckoutPage() {
                         <div className="flex justify-between items-center">
                           <span
                             className="text-sm"
-                            style={{ color: "#AE0000", opacity: 0.8 }}
                           >
                             Cantidad: {item.quantity}
                           </span>
                           <span
                             className="font-semibold text-sm"
-                            style={{ color: "#AE0000" }}
                           >
                             $
                             {(item.price * item.quantity).toLocaleString(
@@ -752,7 +694,7 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
-                <Separator className="bg-gray-300" />
+                <Separator className="bg-white/25" />
 
                 {(() => {
                   const blocking = items.filter(
@@ -795,23 +737,20 @@ export default function CheckoutPage() {
                 {/* Totals */}
                 <div className="space-y-2">
                   <div
-                    className="flex justify-between text-sm"
-                    style={{ color: "#AE0000", opacity: 0.9 }}
+                    className="flex justify-between text-sm font-title"
                   >
                     <span>Subtotal:</span>
                     <span>${total.toLocaleString("es-AR")}</span>
                   </div>
-                  <Separator className="bg-gray-300" />
+                  <Separator className="bg-white/25" />
                   <div
                     className="flex justify-between font-semibold text-lg font-title"
-                    style={{ color: "#AE0000" }}
                   >
                     <span>Total:</span>
                     <span>{quote?.total != null ? "$" + quote.total.toLocaleString("es-AR") : "Por calcular"}</span>
                   </div>
                   <p
                     className="text-xs pt-1"
-                    style={{ color: "#AE0000", opacity: 0.7 }}
                   >
                     El total final incluye envío y descuentos aplicados.
                   </p>
@@ -821,20 +760,19 @@ export default function CheckoutPage() {
 
             {/* Shipping Info */}
             <Card
-              className="shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-all"
-              style={{ borderRadius: "0px 15px", backgroundColor: "#F0EACE" }}
+              className="commerce-panel checkout-panel"
             >
               <CardContent className="pt-6">
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <Truck className="h-4 w-4" style={{ color: "#10B981" }} />
-                    <span className="text-sm" style={{ color: "#AE0000" }}>
+                    <span className="text-sm">
                       Envío en 3-5 días hábiles
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4" style={{ color: "#AE0000" }} />
-                    <span className="text-sm" style={{ color: "#AE0000" }}>
+                    <Shield className="h-4 w-4" />
+                    <span className="text-sm">
                       Compra protegida
                     </span>
                   </div>
@@ -844,8 +782,7 @@ export default function CheckoutPage() {
 
             {/* Terms and Conditions Checkbox - REQUIRED BY LAW */}
             <div
-              className={`p-4 rounded-lg border-2 transition-all ${termsError ? "border-red-500 bg-red-50" : "border-gray-300 bg-white"}`}
-              style={{ borderRadius: "0px 15px" }}
+              className={`commerce-panel p-4 ${termsError ? "checkout-terms-error" : ""}`}
             >
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
@@ -855,7 +792,7 @@ export default function CheckoutPage() {
                   className="mt-1 h-5 w-5 accent-brand-primary"
                   style={{ accentColor: "#AE0000" }}
                 />
-                <span className="text-sm" style={{ color: "#AE0000" }}>
+                <span className="text-sm">
                   He leído y acepto los{" "}
                   <Link
                     href="/politicas/terminos"
@@ -876,7 +813,7 @@ export default function CheckoutPage() {
                 </span>
               </label>
               {termsError && (
-                <p className="text-xs text-red-600 mt-2 ml-8">
+                <p className="text-xs text-rose-100 mt-2 ml-8">
                   Debes aceptar los términos y condiciones para continuar
                 </p>
               )}
@@ -886,12 +823,7 @@ export default function CheckoutPage() {
             <Button
               onClick={handleSubmit}
               disabled={loading || !!preferenceId}
-              className="w-full font-semibold h-12 font-title transition-all hover:opacity-90"
-              style={{
-                borderRadius: "0px 15px",
-                backgroundColor: "#AE0000",
-                color: "#F0EACE",
-              }}
+              className="commerce-primary w-full font-semibold h-12 transition-all hover:opacity-90"
             >
               {loading ? (
                 "Procesando..."

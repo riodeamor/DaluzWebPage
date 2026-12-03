@@ -250,15 +250,28 @@ export default function Header() {
     return () => clearTimeout(timer);
   }, [lastAdded]);
   const showAddition = lastAdded && lastAdded !== dismissedAddition && !cartOpen;
-  const cartConfirmation = showAddition && <div className="absolute right-0 top-full z-50 mt-2 flex w-64 max-w-[75vw] items-start gap-3 rounded-lg bg-[#FFF4E0] p-3 text-[#071337] shadow-lg">
-    <Image src={lastAdded.image} alt="" width={48} height={48} unoptimized className="h-12 w-12 rounded object-cover" />
-    <div className="min-w-0 flex-1 text-xs" role="status">
-      <p className="font-semibold">¡Agregado al carrito!</p>
-      <p className="break-words">{lastAdded.name}</p>
-      <p>{lastAdded.quantity} × {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(lastAdded.price)}</p>
+  const cartConfirmation = showAddition && (
+    <div className="cart-add-confirmation absolute right-0 top-full z-50 mt-2 flex w-72 max-w-[75vw] items-start gap-3 p-3">
+      <Image src={lastAdded.image} alt="" width={48} height={48} unoptimized className="h-12 w-12 rounded object-cover" />
+      <div className="min-w-0 flex-1 text-xs">
+        <div role="status">
+          <p className="break-words font-semibold">Agregaste {lastAdded.name} al carrito</p>
+          <p>{lastAdded.quantity} × {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(lastAdded.price)}</p>
+        </div>
+        <button
+          type="button"
+          className="mt-2 font-semibold underline"
+          onClick={() => {
+            setDismissedAddition(lastAdded);
+            toggleCart();
+          }}
+        >
+          Ver carrito
+        </button>
+      </div>
+      <button type="button" aria-label="Cerrar confirmación" onClick={() => setDismissedAddition(lastAdded)}>×</button>
     </div>
-    <button type="button" aria-label="Cerrar confirmación" onClick={() => setDismissedAddition(lastAdded)}>×</button>
-  </div>;
+  );
   const { currentTheme, currentLine } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
