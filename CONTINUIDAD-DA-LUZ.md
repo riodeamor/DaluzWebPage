@@ -31,6 +31,16 @@ La caja mayorista participa en el cálculo por bulto con 250 g de tara y medidas
 
 ### Carga del piloto para el CP 5000
 
+PAQ.AR Clásico desde Río Ceballos a Córdoba Capital. MiCorreo cotizó estos cortes con un paquete de 16 × 11 × 5 cm y $1.000 de valor declarado. Los límites del Admin están en gramos y el superior queda excluido.
+
+| Desde | Hasta, excluido | Domicilio | Sucursal CORDOBA |
+| ---: | ---: | ---: | ---: |
+| 0 | 501 | $8.713 | $5.668 |
+| 501 | 1001 | $9.041 | $5.754 |
+| 1001 | 2001 | $9.921 | $6.165 |
+| 2001 | 3001 | $10.219 | $6.352 |
+| 3001 | 5001 | $13.505 | $8.395 |
+
 En ensayo, configurar PAQ.AR Clásico con salida Río Ceballos, una zona con CP inicial y final 5000, y dos servicios. Para retiro, MiCorreo muestra la sucursal CORDOBA en Av. Colón 210. La caja mediana de referencia, de 17 × 14 × 11 cm y 310 g, cotizó $8.713 a domicilio y $5.668 a sucursal con $1.000 de valor declarado.
 
 Los importes de referencia corresponden a bultos puntuales. Para habilitar tarifas en el Admin, registrar los límites verificados, el divisor confirmado, el importe por modalidad, la fecha y la referencia del tarifario. El campo superior es excluyente. Con las tarifas confirmadas, repetir en la vista previa las compras de una unidad, seis unidades y veinte unidades, incluida la validación del retiro y el envío gratis a partir de $77.000 netos después del cupón. Verificar también un CP fuera del piloto antes de aprobar la publicación.

@@ -58,6 +58,8 @@ export async function quoteConfiguredDelivery(db: SupabaseClient, input: {
         branchAddress: row.branch_address, branchPostalCode: row.branch_postal_code });
     }
   }
+  // Keep the regional quote for destinations without a configured parcel service.
+  if (!services.length) return null;
   const options = quoteDeliveryOptions({
     items: input.items, catalog: input.products.map(({ id, dimensions }) => ({ id, dimensions })), coupon: input.coupon, threshold: input.threshold,
     services,

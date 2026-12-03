@@ -37,7 +37,7 @@ it("loads configured postal services and rejects a stale selection after a rate 
   const options = (await quoteConfiguredDelivery(db, input))!;
   expect(options).toMatchObject([{ carrierCostArs: 3000, customerShippingArs: 0 }]);
   expect(services.eq).toHaveBeenCalledWith("dispatch_point_id", "origin");
-  expect(await quoteConfiguredDelivery(db, { ...input, postalCode: "5000" })).toEqual([]);
+  expect(await quoteConfiguredDelivery(db, { ...input, postalCode: "5000" })).toBeNull();
   const selected = requireDeliverySelection(options, "pickup", options[0].quoteToken);
   expect(selected.parcels[0].boxId).toBe("small");
   row.carrier.code = "correo-argentino";
@@ -98,7 +98,7 @@ it("loads configured postal services and rejects a stale selection after a rate 
     expect(requireDeliverySelection(updated, "branch", pickup.quoteToken).destination?.postalCode).toBe("5000");
     expect(() => requireDeliverySelection(quoted, "branch", pickup.quoteToken)).toThrow("cambió");
   }
-  expect(await quoteConfiguredDelivery(db, { ...pilot, postalCode: "5001" })).toEqual([]);
+  expect(await quoteConfiguredDelivery(db, { ...pilot, postalCode: "5001" })).toBeNull();
 
   const coupon: NonNullable<typeof input.coupon> = {
     id: "pilot", code: "PILOT", type: "fixed", value: 3000,
