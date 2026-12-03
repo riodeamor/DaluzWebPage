@@ -32,6 +32,7 @@ export function quoteDeliveryOptions({
       destination,
       carrierCostArs: amountArs,
       customerShippingArs: totals.shipping ?? amountArs,
+      eligibleForFreeShipping: service.eligibleForFreeShipping,
       parcels,
     };
   });

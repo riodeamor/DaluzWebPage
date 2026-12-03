@@ -4,12 +4,24 @@ import { useCart } from "@/contexts/CartContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { purchasePoints, remainingForThreshold } from "@/lib/commerce/loyalty";
+import { useAuthContext } from "@/contexts/AuthContext";
 import type { Quote } from "@/lib/commerce/pricing";
 export default function CommerceControls({ quote, error, pending, includePostal = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean }) {
   const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId } = useCart();
+  const { user } = useAuthContext();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState(couponCode);
   const money = (value: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(value);
+  const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
+  const eligibleForFreeShipping = quote && (
+    quote.deliveryOptions ? selectedDelivery?.eligibleForFreeShipping : quote.shipping !== null
+  );
+  const threshold = quote?.freeShippingThreshold;
+  const missingForFreeShipping = quote && eligibleForFreeShipping && threshold != null
+    ? remainingForThreshold(quote.netProducts, threshold)
+    : 0;
+  const estimatedPoints = quote ? purchasePoints(quote.netProducts, quote.transferDiscount) : 0;
   const couponControls = <div className="space-y-2">
     <Label className="block" htmlFor={includePostal ? "cart-coupon" : "checkout-coupon"}>Cupón de descuento</Label>
     <Input id={includePostal ? "cart-coupon" : "checkout-coupon"} placeholder="Ingresá tu cupón" maxLength={40} value={draft} onChange={e => setDraft(e.target.value)} />
@@ -52,7 +64,12 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       {pending && <p>Calculando…</p>}{error && <p role="alert">{error}</p>}
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
-      {quote?.freeShippingThreshold !== null && quote?.freeShippingThreshold !== undefined && <p>Envío gratis con subtotal de productos después del cupón desde {money(quote.freeShippingThreshold)}.</p>}
+      {!pending && !error && missingForFreeShipping > 0 && quote?.shipping !== 0 && (
+        <p>Te faltan <strong>{money(missingForFreeShipping)}</strong> en productos para el envío gratis con esta opción.</p>
+      )}
+      {!pending && !error && user && estimatedPoints > 0 && (
+        <p>Con este subtotal sumarías <strong>{estimatedPoints} {estimatedPoints === 1 ? "punto" : "puntos"}</strong> al completar tu compra.</p>
+      )}
       {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
       {quote?.shipping === 0 && <p className="font-semibold">¡Tenés envío gratis!</p>}
       {quote && quote.shipping === null && <p>{quote.deliveryOptions

@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   User,
   Settings,
+  Coins,
   Package,
   Sparkles,
   LogOut,
@@ -75,6 +76,12 @@ export default function AccountLayout({ children }: AccountLayoutProps) {
       icon: null,
       iconSrc: "/svg/header/Filosofia%20y%20proposito.svg",
       description: "Contenido exclusivo de tus compras",
+    },
+    {
+      href: "/mis-puntos",
+      label: "Mis puntos",
+      icon: Coins,
+      description: "Saldo y niveles de canje",
     },
     {
       href: "/mis-pedidos",
