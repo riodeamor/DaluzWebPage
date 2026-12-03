@@ -124,6 +124,7 @@ export interface Order {
   payment_method?: PaymentMethod;
   created_at: string;
   updated_at?: string;
+  point_reward?: { product: string; variety: string | null; points: number } | null;
   order_gift?: { product: string; variety: string | null } | null;
   order_items?: OrderItem[];
   items_count?: number;

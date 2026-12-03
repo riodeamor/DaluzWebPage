@@ -45,7 +45,7 @@ interface CheckoutForm {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, total, clearCart, postalCode, setPostalCode, couponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId } = useCart();
+  const { items, total, clearCart, postalCode, setPostalCode, couponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, pointRewardId } = useCart();
   const { user } = useAuthContext();
 
   const [loading, setLoading] = useState(false);
@@ -71,7 +71,7 @@ export default function CheckoutPage() {
 
   const [selectedLoyaltyPoints, setSelectedLoyaltyPoints] = useState(0);
   const loyaltyPoints = paymentMethod === "bank_transfer" && !couponCode ? selectedLoyaltyPoints : 0;
-  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId, loyaltyPoints, orderGiftId);
+  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId, loyaltyPoints, orderGiftId, pointRewardId);
   const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
 
@@ -83,7 +83,7 @@ export default function CheckoutPage() {
   // SDK de MercadoPago agrega un segundo boton en vez de reemplazar el primero.
   useEffect(() => {
     setPreferenceId(null);
-  }, [paymentMethod, items, form.zipCode, couponCode, loyaltyPoints, orderGiftId]);
+  }, [paymentMethod, items, form.zipCode, couponCode, loyaltyPoints, orderGiftId, pointRewardId]);
 
   // Si faltan los datos bancarios, la opcion transferencia no se ofrece:
   // es preferible a mandar al cliente a transferir a ninguna parte.
@@ -233,7 +233,7 @@ export default function CheckoutPage() {
         );
       }
 
-      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, loyaltyPoints, orderGiftId, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
+      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, loyaltyPoints, orderGiftId, pointRewardId, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
       if (requestRef.current?.signature !== signature) requestRef.current = { signature, id: crypto.randomUUID() };
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -241,7 +241,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: items,
           customerInfo: { ...form, postalCode: form.zipCode },
-          paymentMethod, couponCode, orderGiftId: orderGiftId || undefined, loyaltyPoints: loyaltyPoints || undefined, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
+          paymentMethod, couponCode, pointRewardId: pointRewardId || undefined, orderGiftId: orderGiftId || undefined, loyaltyPoints: loyaltyPoints || undefined, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
           deliveryServiceId: selectedDelivery?.serviceId, deliveryQuoteToken: selectedDelivery?.quoteToken,
         }),
       });

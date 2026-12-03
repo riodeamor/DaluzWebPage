@@ -1,4 +1,4 @@
-import type { resolveOrderGift } from "./order-gifts";
+import type { resolveOrderGift, resolvePointReward } from "./order-gifts";
 import type { previewOrderGifts } from "./order-gift-preview";
 
 export class QuoteError extends Error {}
@@ -32,6 +32,7 @@ export interface Coupon {
 }
 export interface Quote {
   loyalty?: { balance: number; maximum: number; applied: number };
+  pointReward?: Awaited<ReturnType<typeof resolvePointReward>>["reward"];
   orderGifts?: Awaited<ReturnType<typeof resolveOrderGift>>["gifts"];
   giftPreview?: ReturnType<typeof previewOrderGifts>;
   deliveryOptions?: { serviceId: string; quoteToken: string; name: string; modality: "domicile" | "branch"; destination: { name: string; address: string; postalCode: string } | null; customerShippingArs: number; eligibleForFreeShipping?: boolean }[];

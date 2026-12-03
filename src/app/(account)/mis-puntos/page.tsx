@@ -1,9 +1,11 @@
 import Link from "next/link";
+import PointRewardPicker from "./PointRewardPicker";
+import { availablePointRewards } from "@/lib/commerce/order-gifts";
 import MissionClaim from "./MissionClaim";
 import { configuredLoyaltyMissions } from "@/lib/commerce/loyalty-missions";
 import { redirect } from "next/navigation";
 import { ORDER_GIFT_THRESHOLDS, PRODUCT_REWARD_LEVELS } from "@/lib/commerce/loyalty";
-import { createClient } from "@/utils/supabase/server";
+import { createClient, createServiceRoleClient } from "@/utils/supabase/server";
 
 export default async function MisPuntosPage() {
   const db = await createClient();
@@ -17,6 +19,9 @@ export default async function MisPuntosPage() {
   ]);
   const points = error ? null : Number(data ?? 0);
   const nextPreview = points === null ? undefined : PRODUCT_REWARD_LEVELS.find(level => level > points);
+  const rewards = process.env.DALUZ_POINT_REWARDS === "1"
+    ? await availablePointRewards(createServiceRoleClient())
+    : [];
   const format = new Intl.NumberFormat("es-AR");
 
   return (
@@ -45,8 +50,12 @@ export default async function MisPuntosPage() {
           })}
         </ul>
       </section>}
-      <h2 className="text-xl">Próximos canjes</h2>
-      <p>El catálogo de regalos y los descuentos con puntos están en preparación.</p>
+      <h2 className="text-xl">Canjes por puntos</h2>
+      {rewards.length > 0 && points !== null
+        ? <PointRewardPicker options={rewards.sort((a, b) => a.points_cost - b.points_cost).map(
+            ({ id, product_name, variety, points_cost }) => ({ id, product_name, variety, points_cost }),
+          )} balance={points} />
+        : <p>El catálogo de productos para canjear está en preparación.</p>}
       {nextPreview !== undefined && points !== null && (
         <p>Te faltan {format.format(nextPreview - points)} puntos para el próximo nivel previsto.</p>
       )}

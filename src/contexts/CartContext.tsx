@@ -48,6 +48,8 @@ type CartAction =
   | { type: "LOAD_CART"; payload: CartItem[] };
 
 interface CartContextType extends CartState {
+  pointRewardId: string;
+  setPointRewardId: (id: string) => void;
   orderGiftId: string;
   setOrderGiftId: (id: string) => void;
   deliveryServiceId: string;
@@ -337,6 +339,12 @@ interface CartProviderProps {
 
 export function CartProvider({ children }: CartProviderProps) {
   const [state, dispatch] = useReducer(cartReducer, initialState);
+  const [pointRewardId, updatePointRewardId] = useState("");
+  const setPointRewardId = (id: string) => {
+    updatePointRewardId(id);
+    if (id) localStorage.setItem("daluz-point-reward", id);
+    else localStorage.removeItem("daluz-point-reward");
+  };
   const [orderGiftId, setOrderGiftId] = useState("");
   const [deliveryServiceId, setDeliveryServiceId] = useState("");
   const [postalCode, setPostalCode] = useState("");
@@ -345,6 +353,7 @@ export function CartProvider({ children }: CartProviderProps) {
 
   // Load cart from localStorage on mount
   useEffect(() => {
+    updatePointRewardId(localStorage.getItem("daluz-point-reward") ?? "");
     const savedItems = loadFromLocalStorage();
     dispatch({ type: "LOAD_CART", payload: savedItems });
   }, []);
@@ -389,6 +398,7 @@ export function CartProvider({ children }: CartProviderProps) {
     dispatch({ type: "CLEAR_CART" });
     setCouponCode("");
     setOrderGiftId("");
+    setPointRewardId("");
   };
 
   const toggleCart = () => {
@@ -401,7 +411,7 @@ export function CartProvider({ children }: CartProviderProps) {
 
   const value: CartContextType = {
     ...state,
-    orderGiftId, setOrderGiftId, deliveryServiceId, setDeliveryServiceId, postalCode, setPostalCode, couponCode, setCouponCode,
+    pointRewardId, setPointRewardId, orderGiftId, setOrderGiftId, deliveryServiceId, setDeliveryServiceId, postalCode, setPostalCode, couponCode, setCouponCode,
     addItem,
     removeItem,
     updateQuantity,

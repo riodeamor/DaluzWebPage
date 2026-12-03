@@ -36,6 +36,8 @@ it("credits each delivered paid order once and restricts each balance to its own
     await db.exec(readFileSync("supabase/migrations/20261203000000_purchase_loyalty_points.sql", "utf8"));
     await db.exec(readFileSync("supabase/migrations/20261203000001_reserve_loyalty_discount.sql", "utf8"));
     await db.exec(readFileSync("supabase/migrations/20261203000002_loyalty_missions.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20261203000003_order_gifts.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20261203000004_product_point_redemptions.sql", "utf8"));
     const balance = async (userId: string) => {
       await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = '${userId}'`);
       const { rows } = await db.query<{ balance: number }>(
@@ -101,6 +103,31 @@ it("credits each delivered paid order once and restricts each balance to its own
     expect(await mission(shopper, "purchase_review", 30)).toBe(30);
     expect(await mission(shopper, "purchase_review", 30)).toBe(0);
     expect(await balance(shopper)).toBe(486);
+
+    const reward = "00000000-0000-0000-0000-000000000006";
+    const gift = "00000000-0000-0000-0000-000000000007";
+    await db.exec(`
+      INSERT INTO public.order_gift_options
+        (id, threshold, points_cost, product_name, units, length_cm, width_cm, height_cm, weight_g, is_active)
+      VALUES ('${reward}', NULL, 1100, 'Óleo', 1, 4, 4, 4, 70, true),
+        ('${gift}', 88000, NULL, 'Dúo', 1, 4, 4, 4, 70, true);
+      UPDATE public.orders SET status = 'pending', payment_status = 'awaiting_transfer',
+        subtotal = 91000, discount_amount = 12680, transfer_discount_amount = 9680 WHERE id = '${competingOrder}';
+      UPDATE public.purchase_loyalty_points SET points = 1100 WHERE order_id = '${order}';
+    `);
+    await db.query("SELECT public.reserve_order_gift($1, $2)", [competingOrder, gift]);
+    const reserveProduct = async (buyer: string) =>
+      (await db.query<{ reserved: boolean }>(
+        "SELECT public.reserve_point_reward($1, $2, $3) AS reserved", [competingOrder, buyer, reward],
+      )).rows[0].reserved;
+    expect(await reserveProduct(otherShopper)).toBe(false);
+    expect(await reserveProduct(shopper)).toBe(true);
+    expect(await reserveProduct(shopper)).toBe(true);
+    expect((await db.query("SELECT order_gift, point_reward FROM public.orders WHERE id = $1", [competingOrder])).rows[0])
+      .toMatchObject({ order_gift: { product: "Dúo" }, point_reward: { product: "Óleo", points: 1100 } });
+    expect(await balance(shopper)).toBe(130);
+    await db.query("UPDATE public.orders SET status = 'cancelled' WHERE id = $1", [competingOrder]);
+    expect(await balance(shopper)).toBe(1230);
   } finally {
     await db.close();
   }

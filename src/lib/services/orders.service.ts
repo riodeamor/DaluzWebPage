@@ -47,6 +47,7 @@ interface TransformedOrder {
   mp_payment_id: string | null;
   mp_payment_method: string | null;
   mp_payment_type: string | null;
+  point_reward?: unknown;
   order_gift?: unknown;
   order_items: unknown[];
 }
@@ -82,6 +83,7 @@ export class OrdersService {
       mp_payment_id: (order.mp_payment_id as string) || null,
       mp_payment_method: (order.mp_payment_method as string) || null,
       mp_payment_type: (order.mp_payment_type as string) || null,
+      ...(order.point_reward ? { point_reward: order.point_reward } : {}),
       ...(order.order_gift ? { order_gift: order.order_gift } : {}),
       order_items: (order.order_items as unknown[]) || [],
     }));

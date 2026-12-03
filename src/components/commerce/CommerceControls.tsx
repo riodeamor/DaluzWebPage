@@ -8,7 +8,7 @@ import { purchasePoints, remainingForThreshold } from "@/lib/commerce/loyalty";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { Quote } from "@/lib/commerce/pricing";
 export default function CommerceControls({ quote, error, pending, includePostal = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean }) {
-  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, setOrderGiftId } = useCart();
+  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, setOrderGiftId, pointRewardId, setPointRewardId } = useCart();
   const { user } = useAuthContext();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState(couponCode);
@@ -60,6 +60,13 @@ export default function CommerceControls({ quote, error, pending, includePostal 
         </span>
       </label>)}
     </fieldset> : null}
+    {pointRewardId && !pending && (
+      <section className="space-y-2" aria-label="Canje por puntos">
+        {quote?.pointReward && <p><strong>Canje con puntos</strong> · {quote.pointReward.product}
+          {quote.pointReward.variety && ` · ${quote.pointReward.variety}`} · {quote.pointReward.points.toLocaleString("es-AR")} puntos</p>}
+        <button type="button" className="underline" onClick={() => setPointRewardId("")}>Quitar producto canjeado</button>
+      </section>
+    )}
     {!pending && !error && quote?.orderGifts && (
       <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Regalo por monto">
         {quote.orderGifts.next !== null && (

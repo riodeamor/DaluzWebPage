@@ -154,6 +154,7 @@ export class OrdersRepository {
         mp_payment_id,
         mp_payment_method,
         mp_payment_type,
+        ${process.env.DALUZ_POINT_REWARDS === "1" ? "point_reward," : ""}
         ${process.env.DALUZ_ORDER_GIFTS === "1" ? "order_gift," : ""}
         order_items (
           id,

@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const parsed = quoteSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Datos de carrito inválidos." }, { status: 400 });
     let userId: string | undefined;
-    if (process.env.DALUZ_LOYALTY_DISCOUNTS === "1" && parsed.data.paymentMethod === "bank_transfer") {
+    if (parsed.data.pointRewardId || (process.env.DALUZ_LOYALTY_DISCOUNTS === "1" && parsed.data.paymentMethod === "bank_transfer")) {
       const { data } = await (await createClient()).auth.getUser();
       userId = data.user?.id;
     }

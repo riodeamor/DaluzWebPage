@@ -90,6 +90,13 @@ export default function OrderDetailDialog({
           {/* Order Items */}
           <div>
             <h4 className="font-semibold text-azul-profundo mb-3">Productos</h4>
+            {order.point_reward && (
+              <p className="mb-3 rounded border p-3">
+                <strong>Canje con puntos</strong> · {order.point_reward.product}
+                {order.point_reward.variety && ` · ${order.point_reward.variety}`}
+                {" · "}{order.point_reward.points.toLocaleString("es-AR")} puntos
+              </p>
+            )}
             {order.order_gift && (
               <p className="mb-3 rounded border p-3">
                 <strong>Regalo por monto</strong> · {order.order_gift.product}

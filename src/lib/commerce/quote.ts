@@ -4,7 +4,7 @@ import { resolveCheckoutItems } from "@/lib/payments/checkout-catalog";
 import { calculateQuote, postalRegion, QuoteError, type Coupon } from "./pricing";
 import { readFreeShippingThreshold } from "./free-shipping";
 import { quoteConfiguredDelivery } from "./configured-delivery";
-import { resolveOrderGift } from "./order-gifts";
+import { resolveOrderGift, resolvePointReward } from "./order-gifts";
 import { quoteLoyaltyRedemption } from "./discount-redemption";
 import type { z } from "zod";
 import type { quoteSchema } from "./schemas";
@@ -29,11 +29,18 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
   const requestedPoints = input.loyaltyPoints ?? 0;
   let loyalty: { balance: number; maximum: number; applied: number } | undefined;
   let pricingCoupon = coupon;
-  if (process.env.DALUZ_LOYALTY_DISCOUNTS === "1" && userId && !coupon && input.paymentMethod === "bank_transfer") {
+  const canDiscount = process.env.DALUZ_LOYALTY_DISCOUNTS === "1" && !coupon && input.paymentMethod === "bank_transfer";
+  if (input.pointRewardId && !userId) throw new QuoteError("Iniciá sesión para canjear un producto.");
+  let balance = 0;
+  if (userId && (canDiscount || input.pointRewardId)) {
     const { data: balanceResult, error } = await db.rpc("loyalty_balance_for", { p_user_id: userId });
     if (error) throw error;
-    const balance = Math.max(0, Number(balanceResult ?? 0));
-    const { maximum, credit } = quoteLoyaltyRedemption(items, percentages, balance, requestedPoints);
+    balance = Math.max(0, Number(balanceResult ?? 0));
+  }
+  const pointReward = await resolvePointReward(db, input.pointRewardId, balance);
+  if (canDiscount && userId) {
+    const availableForDiscount = balance - (pointReward.reward?.points ?? 0);
+    const { maximum, credit } = quoteLoyaltyRedemption(items, percentages, availableForDiscount, requestedPoints);
     loyalty = { balance, maximum, applied: requestedPoints };
     pricingCoupon = credit;
   } else if (requestedPoints) {
@@ -43,12 +50,12 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
   const productsQuote = calculateQuote(items, pricingCoupon, false, {}, null, threshold);
   const { gifts, parcelItem, parcelProduct } = await resolveOrderGift(db, productsQuote.netProducts, input.orderGiftId);
   const showLoyalty = (quote: ReturnType<typeof calculateQuote>) => ({
-    ...quote, ...(gifts ? { orderGifts: gifts } : {}), ...(loyalty ? { loyalty } : {}),
+    ...quote, ...(gifts ? { orderGifts: gifts } : {}), ...(pointReward.reward ? { pointReward: pointReward.reward } : {}), ...(loyalty ? { loyalty } : {}),
     ...(requestedPoints ? { coupon: null, couponDiscount: 0 } : {}),
   });
   const options = region && input.postalCode
-    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items: parcelItem ? [...items, parcelItem] : items,
-      products: parcelProduct ? [...products, parcelProduct] : products, coupon: pricingCoupon, threshold })
+    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items: [...items, ...(parcelItem ? [parcelItem] : []), ...(pointReward.parcelItem ? [pointReward.parcelItem] : [])],
+      products: [...products, ...(parcelProduct ? [parcelProduct] : []), ...(pointReward.parcelProduct ? [pointReward.parcelProduct] : [])], coupon: pricingCoupon, threshold })
     : null;
   if (options) {
     const delivery = options.find(option => option.serviceId === input.deliveryServiceId);
