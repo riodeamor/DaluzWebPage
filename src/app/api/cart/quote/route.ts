@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/auth/helpers";
 import { quoteSchema } from "@/lib/commerce/schemas";
 import { quoteCart } from "@/lib/commerce/quote";
+import { previewOrderGifts } from "@/lib/commerce/order-gift-preview";
 import { QuoteError } from "@/lib/commerce/pricing";
 import { CheckoutCatalogError } from "@/lib/payments/checkout-catalog";
 export async function POST(request: Request) {
@@ -9,7 +10,10 @@ export async function POST(request: Request) {
     const parsed = quoteSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Datos de carrito inválidos." }, { status: 400 });
     const { quote } = await quoteCart(getServiceClient(), parsed.data);
-    return NextResponse.json({ quote }, { headers: { "Cache-Control": "no-store" } });
+    const giftPreview = process.env.VERCEL_ENV === "preview"
+      ? previewOrderGifts(quote.netProducts, process.env.DALUZ_ORDER_GIFT_PREVIEW)
+      : null;
+    return NextResponse.json({ quote: { ...quote, giftPreview } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof QuoteError || error instanceof CheckoutCatalogError) return NextResponse.json({ error: error.message }, { status: 409 });
     console.error("Cart quote failed", error);

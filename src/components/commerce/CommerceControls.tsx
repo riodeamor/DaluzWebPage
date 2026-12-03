@@ -60,6 +60,25 @@ export default function CommerceControls({ quote, error, pending, includePostal 
         </span>
       </label>)}
     </fieldset> : null}
+    {includePostal && !pending && !error && quote?.giftPreview && (
+      <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Vista previa de regalos">
+        <strong>Regalos por monto · vista previa</strong>
+        {quote.giftPreview.reached !== null && (
+          <p>Alcanzaste el {quote.giftPreview.reached === 88_000 ? "nivel de regalo especial" : "nivel de detalle"}.</p>
+        )}
+        {quote.giftPreview.next !== null && (
+          <p>Sumá {money(quote.giftPreview.missing)} en productos para llegar al {quote.giftPreview.next === 88_000 ? "regalo especial" : "primer regalo"}.</p>
+        )}
+        <ul className="flex snap-x gap-2 overflow-x-auto pb-2" aria-label="Opciones de regalo de ejemplo">
+          {quote.giftPreview.options.map((option, index) => (
+            <li key={index} className="min-w-32 shrink-0 snap-start rounded border border-[#fff2e9]/25 p-2">
+              <strong>{option.product}</strong>
+              {option.variety && <span className="block">{option.variety}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <div aria-live="polite">
       {pending && <p>Calculando…</p>}{error && <p role="alert">{error}</p>}
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
