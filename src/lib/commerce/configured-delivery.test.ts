@@ -65,24 +65,51 @@ it("loads configured postal services and rejects a stale selection after a rate 
   row.region.coverage[0].postal_from = 5000;
   row.region.coverage[0].postal_to = 5000;
   row.branch_postal_code = "5000";
+  const pilotRows: (typeof row)[] = [];
+  services.then = resolve => resolve({ data: pilotRows, error: null });
   const pilot = { ...wholesale, postalCode: "5000", threshold: null,
     items: [{ ...wholesale.items[0], price: 1000 }],
   };
-  for (const [modality, largeAmount, wholesaleAmount] of [
-    ["domicile", 9921, 13505],
-    ["branch", 6165, 8395],
+  for (const [modality, smallAmount, largeAmount, wholesaleAmount] of [
+    ["domicile", 8713, 9921, 13505],
+    ["branch", 5668, 6165, 8395],
   ] as const) {
-    row.modality = modality;
-    row.rates = [
+    pilotRows.push({ ...row, id: modality, modality, rates: [
+      { ...rate, id: "medium-305", weight_from_g: 524, weight_to_g: 525, rate_ars: smallAmount },
       { ...rate, id: "large-1220", weight_from_g: 1600, weight_to_g: 1601, rate_ars: largeAmount },
       { ...rate, id: "large-1720", weight_from_g: 1720, weight_to_g: 1721, rate_ars: largeAmount },
       { ...rate, id: "wholesale-2750", weight_from_g: 3932, weight_to_g: 3933, rate_ars: wholesaleAmount },
-    ];
-    const quoted = (await quoteConfiguredDelivery(db, pilot))!;
-    expect(quoted).toMatchObject([{
-      modality, customerShippingArs: wholesaleAmount,
-      parcels: [{ boxId: "wholesale", weightG: 2750, billableWeightG: 3932 }],
-    }]);
-    expect(requireDeliverySelection(quoted, row.id, quoted[0].quoteToken).customerShippingArs).toBe(wholesaleAmount);
+    ] });
   }
+  const quoted = (await quoteConfiguredDelivery(db, pilot))!;
+  expect(quoted).toEqual(expect.arrayContaining([["domicile", 13505], ["branch", 8395]].map(
+    ([modality, customerShippingArs]) => expect.objectContaining({ modality, customerShippingArs,
+      parcels: [expect.objectContaining({ boxId: "wholesale", weightG: 2750, billableWeightG: 3932 })] }),
+  )));
+
+  for (const [quantity, domicile, branch] of [[1, 8713, 5668], [6, 9921, 6165]]) {
+    const cart = { ...pilot, items: [{ ...pilot.items[0], quantity }] };
+    const updated = (await quoteConfiguredDelivery(db, cart))!;
+    expect(updated).toEqual(expect.arrayContaining([
+      expect.objectContaining({ modality: "domicile", customerShippingArs: domicile }),
+      expect.objectContaining({ modality: "branch", customerShippingArs: branch }),
+    ]));
+    const pickup = updated.find(option => option.modality === "branch")!;
+    expect(requireDeliverySelection(updated, "branch", pickup.quoteToken).destination?.postalCode).toBe("5000");
+    expect(() => requireDeliverySelection(quoted, "branch", pickup.quoteToken)).toThrow("cambió");
+  }
+  expect(await quoteConfiguredDelivery(db, { ...pilot, postalCode: "5001" })).toEqual([]);
+
+  const coupon: NonNullable<typeof input.coupon> = {
+    id: "pilot", code: "PILOT", type: "fixed", value: 3000,
+    minimum_purchase: 0, expires_at: null, usage_limit: null,
+    is_active: true, archived: false, combinable_con_transferencia: false, updated_at: "",
+  };
+  const discounted = { ...pilot, threshold: 77000, coupon, items: [{ ...pilot.items[0], price: 4000 }] };
+  const atThreshold = (await quoteConfiguredDelivery(db, discounted))!;
+  expect(atThreshold).toHaveLength(2);
+  expect(atThreshold.every(option => option.customerShippingArs === 0 && option.carrierCostArs > 0)).toBe(true);
+  const below = (await quoteConfiguredDelivery(db, { ...discounted, coupon: { ...coupon, value: 3001 } }))!;
+  expect(below).toHaveLength(2);
+  expect(below.every(option => option.customerShippingArs === option.carrierCostArs && option.carrierCostArs > 0)).toBe(true);
 });
