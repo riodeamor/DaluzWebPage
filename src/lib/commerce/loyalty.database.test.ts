@@ -15,20 +15,27 @@ it("credits each delivered paid order once and restricts each balance to its own
       CREATE ROLE authenticated;
       CREATE ROLE service_role;
       CREATE SCHEMA auth;
+      CREATE SCHEMA storage;
       GRANT USAGE ON SCHEMA auth TO authenticated;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
         $$ SELECT current_setting('request.jwt.claim.sub', true)::uuid $$;
-      CREATE TABLE auth.users (id uuid PRIMARY KEY);
+      CREATE TABLE auth.users (id uuid PRIMARY KEY, email_confirmed_at timestamptz);
+      CREATE TABLE public.profiles (id uuid PRIMARY KEY, avatar_url text);
+      CREATE TABLE storage.objects (bucket_id text, name text);
+      CREATE TABLE public.reviews (product_id uuid, user_id uuid, is_approved boolean, is_verified_purchase boolean);
+      CREATE TABLE public.order_items (order_id uuid, product_id uuid, quantity integer);
+      CREATE FUNCTION public.is_admin(uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
       CREATE TABLE public.orders (
         id uuid PRIMARY KEY, user_id uuid, currency text, payment_status text, status text,
         subtotal numeric, discount_amount numeric, shipping_amount numeric,
         payment_method text, coupon_id uuid, transfer_discount_amount numeric
       );
-      INSERT INTO auth.users VALUES ('${shopper}'), ('${otherShopper}');
+      INSERT INTO auth.users VALUES ('${shopper}', now()), ('${otherShopper}', null);
       INSERT INTO public.orders VALUES ('${order}', '${shopper}', 'ARS', 'pending', 'pending', 88000, 9680, 2500, 'bank_transfer', null, 9680);
     `);
     await db.exec(readFileSync("supabase/migrations/20261203000000_purchase_loyalty_points.sql", "utf8"));
     await db.exec(readFileSync("supabase/migrations/20261203000001_reserve_loyalty_discount.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20261203000002_loyalty_missions.sql", "utf8"));
     const balance = async (userId: string) => {
       await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = '${userId}'`);
       const { rows } = await db.query<{ balance: number }>(
@@ -63,6 +70,37 @@ it("credits each delivered paid order once and restricts each balance to its own
     expect(await balance(shopper)).toBe(356);
     await db.exec("UPDATE public.orders SET payment_status = 'refunded', status = 'refunded'");
     expect(await balance(shopper)).toBe(0);
+
+    async function mission(userId: string, key: string, points: number) {
+      const { rows } = await db.query<{ awarded: number }>(
+        "SELECT public.claim_loyalty_mission($1, $2, $3) AS awarded", [userId, key, points],
+      );
+      return rows[0].awarded;
+    }
+    expect(await mission(otherShopper, "verified_email", 20)).toBe(0);
+    expect(await mission(shopper, "verified_email", 20)).toBe(20);
+    expect(await mission(shopper, "verified_email", 20)).toBe(0);
+    expect(await mission(shopper, "profile_photo", 80)).toBe(0);
+    await db.exec(`
+      INSERT INTO public.profiles VALUES ('${shopper}', 'https://store.invalid/storage/v1/object/public/avatars/${shopper}/avatar.png');
+      INSERT INTO storage.objects VALUES ('avatars', '${shopper}/avatar.png');
+      INSERT INTO public.reviews VALUES ('${order}', '${shopper}', true, false);
+      INSERT INTO public.order_items VALUES ('${order}', '${order}', 1);
+    `);
+    expect(await mission(shopper, "profile_photo", 80)).toBe(80);
+    expect(await mission(shopper, "purchase_review", 30)).toBe(0);
+    await db.query("UPDATE public.orders SET payment_status = 'paid', status = 'delivered' WHERE id = $1", [order]);
+    await db.exec(`
+      GRANT SELECT, UPDATE ON public.reviews TO authenticated;
+      SET ROLE authenticated;
+      UPDATE public.reviews SET is_approved = true;
+      RESET ROLE;
+    `);
+    expect(await mission(shopper, "purchase_review", 30)).toBe(0);
+    await db.exec("UPDATE public.reviews SET is_approved = true");
+    expect(await mission(shopper, "purchase_review", 30)).toBe(30);
+    expect(await mission(shopper, "purchase_review", 30)).toBe(0);
+    expect(await balance(shopper)).toBe(486);
   } finally {
     await db.close();
   }

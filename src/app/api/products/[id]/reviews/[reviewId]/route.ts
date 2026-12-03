@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceRoleClient } from '@/utils/supabase/server';
+import { createClient, createServiceRoleClient } from '@/utils/supabase/server';
 
 interface Params {
   id: string;
@@ -61,16 +61,19 @@ export async function PUT(
   { params }: { params: Params }
 ) {
   try {
+    const { data: { user } } = await (await createClient()).auth.getUser();
+    if (!user) return NextResponse.json({ error: "Iniciá sesión para gestionar tu reseña." }, { status: 401 });
     const supabase = createServiceRoleClient();
     const { reviewId } = params;
     const body = await request.json();
     
-    const { rating, title, comment, user_id } = body;
+    const { rating, title, comment } = body;
+    const user_id = user.id;
 
     // Validate required fields
-    if (!rating || !user_id) {
+    if (!rating) {
       return NextResponse.json(
-        { error: 'Rating and user_id are required' },
+        { error: 'Rating is required' },
         { status: 400 }
       );
     }
@@ -141,21 +144,15 @@ export async function PUT(
 
 // DELETE /api/products/[id]/reviews/[reviewId] - Delete a review
 export async function DELETE(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Params }
 ) {
   try {
+    const { data: { user } } = await (await createClient()).auth.getUser();
+    if (!user) return NextResponse.json({ error: "Iniciá sesión para gestionar tu reseña." }, { status: 401 });
     const supabase = createServiceRoleClient();
     const { reviewId } = params;
-    const { searchParams } = new URL(request.url);
-    const user_id = searchParams.get('user_id');
-
-    if (!user_id) {
-      return NextResponse.json(
-        { error: 'User ID is required' },
-        { status: 400 }
-      );
-    }
+    const user_id = user.id;
 
     // Check if review exists and belongs to user
     const { data: existingReview, error: fetchError } = await supabase

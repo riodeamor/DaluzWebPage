@@ -1,3 +1,6 @@
+import Link from "next/link";
+import MissionClaim from "./MissionClaim";
+import { configuredLoyaltyMissions } from "@/lib/commerce/loyalty-missions";
 import { redirect } from "next/navigation";
 import { ORDER_GIFT_THRESHOLDS, PRODUCT_REWARD_LEVELS } from "@/lib/commerce/loyalty";
 import { createClient } from "@/utils/supabase/server";
@@ -7,7 +10,11 @@ export default async function MisPuntosPage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/login?redirect=/mis-puntos");
 
-  const { data, error } = await db.rpc("purchase_loyalty_balance");
+  const missions = configuredLoyaltyMissions();
+  const [{ data, error }, { data: awards }] = await Promise.all([
+    db.rpc("purchase_loyalty_balance"),
+    missions.length > 0 ? db.from("loyalty_mission_awards").select("mission, points") : Promise.resolve({ data: [] }),
+  ]);
   const points = error ? null : Number(data ?? 0);
   const nextPreview = points === null ? undefined : PRODUCT_REWARD_LEVELS.find(level => level > points);
   const format = new Intl.NumberFormat("es-AR");
@@ -18,9 +25,26 @@ export default async function MisPuntosPage() {
       <div className="space-y-2 rounded-xl bg-[#4a0d10] p-6 text-[#fff2e9]">
         {points === null
           ? <p>Por ahora no pudimos consultar tu saldo.</p>
-          : <p className="text-2xl"><strong>{format.format(points)} puntos</strong> por compras</p>}
+          : <p className="text-2xl"><strong>{format.format(points)} puntos</strong> disponibles</p>}
         <p>Sumás 1 punto por cada $220 pagados en productos. Los puntos se acreditan cuando el pedido ya está pagado y entregado.</p>
       </div>
+      {missions.length > 0 && <section className="space-y-3" aria-labelledby="loyalty-missions">
+        <h2 id="loyalty-missions" className="text-xl">Misiones</h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {missions.map(mission => {
+            const earned = (awards ?? []).filter(award => award.mission === mission.id)
+              .reduce((total, award) => total + award.points, 0);
+            return <li key={mission.id} className="space-y-2 rounded-lg border border-[#7d1d2b]/30 p-4">
+              <h3>{mission.title}</h3>
+              <p>{mission.description}</p>
+              <span className="block text-sm">+{mission.points} puntos{mission.id === "purchase_review" ? " por producto" : ""}</span>
+              {earned > 0 && <span className="block text-sm">{earned} puntos acreditados</span>}
+              {mission.id === "profile_photo" && !earned && <Link className="underline" href="/perfil">Ir a mi perfil</Link>}
+              {(mission.id === "purchase_review" || !earned) && <MissionClaim mission={mission.id} />}
+            </li>;
+          })}
+        </ul>
+      </section>}
       <h2 className="text-xl">Próximos canjes</h2>
       <p>El catálogo de regalos y los descuentos con puntos están en preparación.</p>
       {nextPreview !== undefined && points !== null && (
