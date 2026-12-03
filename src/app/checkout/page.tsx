@@ -69,7 +69,9 @@ export default function CheckoutPage() {
     notes: "",
   });
 
-  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId);
+  const [selectedLoyaltyPoints, setSelectedLoyaltyPoints] = useState(0);
+  const loyaltyPoints = paymentMethod === "bank_transfer" && !couponCode ? selectedLoyaltyPoints : 0;
+  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId, loyaltyPoints);
   const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
 
@@ -81,7 +83,7 @@ export default function CheckoutPage() {
   // SDK de MercadoPago agrega un segundo boton en vez de reemplazar el primero.
   useEffect(() => {
     setPreferenceId(null);
-  }, [paymentMethod, items, form.zipCode, couponCode]);
+  }, [paymentMethod, items, form.zipCode, couponCode, loyaltyPoints]);
 
   // Si faltan los datos bancarios, la opcion transferencia no se ofrece:
   // es preferible a mandar al cliente a transferir a ninguna parte.
@@ -231,7 +233,7 @@ export default function CheckoutPage() {
         );
       }
 
-      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
+      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, loyaltyPoints, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
       if (requestRef.current?.signature !== signature) requestRef.current = { signature, id: crypto.randomUUID() };
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -239,7 +241,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: items,
           customerInfo: { ...form, postalCode: form.zipCode },
-          paymentMethod, couponCode, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
+          paymentMethod, couponCode, loyaltyPoints: loyaltyPoints || undefined, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
           deliveryServiceId: selectedDelivery?.serviceId, deliveryQuoteToken: selectedDelivery?.quoteToken,
         }),
       });
@@ -791,6 +793,23 @@ export default function CheckoutPage() {
                 })()}
 
                 <CommerceControls quote={quote} error={quoteError} pending={quotePending} />
+                {quote?.loyalty && quote.loyalty.maximum > 0 && (
+                  <label className="block space-y-2">
+                    <span className="block">Usá tus puntos por transferencia</span>
+                    <select className="rounded border bg-transparent p-2" value={loyaltyPoints}
+                      onChange={event => setSelectedLoyaltyPoints(Number(event.target.value))}>
+                      <option className="text-black" value={0}>Guardar mis puntos</option>
+                      {Array.from({ length: quote.loyalty.maximum / 100 }, (_, index) => (index + 1) * 100).map(points => (
+                        <option className="text-black" key={points} value={points}>
+                          {points} puntos · Ahorrá ${(points * 10).toLocaleString("es-AR")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {!quote?.loyalty && loyaltyPoints > 0 && !quotePending && (
+                  <button type="button" className="underline" onClick={() => setSelectedLoyaltyPoints(0)}>Quitar descuento por puntos</button>
+                )}
 
                 {/* Totals */}
                 <div className="space-y-2">

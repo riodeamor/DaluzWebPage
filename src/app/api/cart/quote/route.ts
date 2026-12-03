@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/auth/helpers";
+import { createClient } from "@/utils/supabase/server";
 import { quoteSchema } from "@/lib/commerce/schemas";
 import { quoteCart } from "@/lib/commerce/quote";
 import { previewOrderGifts } from "@/lib/commerce/order-gift-preview";
@@ -9,7 +10,12 @@ export async function POST(request: Request) {
   try {
     const parsed = quoteSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Datos de carrito inválidos." }, { status: 400 });
-    const { quote } = await quoteCart(getServiceClient(), parsed.data);
+    let userId: string | undefined;
+    if (process.env.DALUZ_LOYALTY_DISCOUNTS === "1" && parsed.data.paymentMethod === "bank_transfer") {
+      const { data } = await (await createClient()).auth.getUser();
+      userId = data.user?.id;
+    }
+    const { quote } = await quoteCart(getServiceClient(), parsed.data, userId);
     const giftPreview = process.env.VERCEL_ENV === "preview"
       ? previewOrderGifts(quote.netProducts, process.env.DALUZ_ORDER_GIFT_PREVIEW)
       : null;

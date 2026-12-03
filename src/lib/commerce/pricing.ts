@@ -30,6 +30,7 @@ export interface Coupon {
   updated_at: string;
 }
 export interface Quote {
+  loyalty?: { balance: number; maximum: number; applied: number };
   giftPreview?: ReturnType<typeof previewOrderGifts>;
   deliveryOptions?: { serviceId: string; quoteToken: string; name: string; modality: "domicile" | "branch"; destination: { name: string; address: string; postalCode: string } | null; customerShippingArs: number; eligibleForFreeShipping?: boolean }[];
   subtotal: number; couponDiscount: number; netProducts: number;

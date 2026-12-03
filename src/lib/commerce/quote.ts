@@ -4,10 +4,11 @@ import { resolveCheckoutItems } from "@/lib/payments/checkout-catalog";
 import { calculateQuote, postalRegion, QuoteError, type Coupon } from "./pricing";
 import { readFreeShippingThreshold } from "./free-shipping";
 import { quoteConfiguredDelivery } from "./configured-delivery";
+import { quoteLoyaltyRedemption } from "./discount-redemption";
 import type { z } from "zod";
 import type { quoteSchema } from "./schemas";
 
-export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteSchema>) {
+export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteSchema>, userId?: string) {
   const products = await new ProductsRepository(db).findManyByIds(input.items.map(i => i.productId));
   const items = resolveCheckoutItems(input.items, products);
   let coupon: Coupon | null = null;
@@ -24,19 +25,37 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
   const threshold = await readFreeShippingThreshold(db);
   const region = input.postalCode ? postalRegion(input.postalCode) : null;
   const percentages = Object.fromEntries(products.map(p => [p.id, p.discount_transfer_percent ?? 0]));
+  const requestedPoints = input.loyaltyPoints ?? 0;
+  let loyalty: { balance: number; maximum: number; applied: number } | undefined;
+  let pricingCoupon = coupon;
+  if (process.env.DALUZ_LOYALTY_DISCOUNTS === "1" && userId && !coupon && input.paymentMethod === "bank_transfer") {
+    const { data: balanceResult, error } = await db.rpc("loyalty_balance_for", { p_user_id: userId });
+    if (error) throw error;
+    const balance = Math.max(0, Number(balanceResult ?? 0));
+    const { maximum, credit } = quoteLoyaltyRedemption(items, percentages, balance, requestedPoints);
+    loyalty = { balance, maximum, applied: requestedPoints };
+    pricingCoupon = credit;
+  } else if (requestedPoints) {
+    throw new QuoteError("El descuento por puntos está disponible por transferencia y sin otro cupón.");
+  }
+
+  const showLoyalty = (quote: ReturnType<typeof calculateQuote>) => ({
+    ...quote, ...(loyalty ? { loyalty } : {}),
+    ...(requestedPoints ? { coupon: null, couponDiscount: 0 } : {}),
+  });
   const options = region && input.postalCode
-    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items, products, coupon, threshold })
+    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items, products, coupon: pricingCoupon, threshold })
     : null;
   if (options) {
     const delivery = options.find(option => option.serviceId === input.deliveryServiceId);
-    const quote = calculateQuote(items, coupon, input.paymentMethod === "bank_transfer", percentages,
+    const quote = calculateQuote(items, pricingCoupon, input.paymentMethod === "bank_transfer", percentages,
       delivery?.customerShippingArs ?? null, null);
     return { items, coupon, deliveryOptions: options, quote: {
-      ...quote, region, freeShippingThreshold: threshold,
+      ...showLoyalty(quote), region, freeShippingThreshold: threshold,
       deliveryOptions: options.map(({ carrierCostArs, parcels, ...option }) => option),
     } };
   }
-  const productsQuote = calculateQuote(items, coupon, false, {}, null, threshold);
+  const productsQuote = calculateQuote(items, pricingCoupon, false, {}, null, threshold);
   const qualifiesFree = threshold !== null && productsQuote.netProducts >= threshold;
   let rate: number | null = null, zoneName: string | null = null, carrierName: string | null = null;
   if (region) {
@@ -51,6 +70,6 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
       carrierName = carrier.name;
     }
   }
-  const quote = calculateQuote(items, coupon, input.paymentMethod === "bank_transfer", percentages, rate, threshold);
-  return { items, coupon, deliveryOptions: null, quote: { ...quote, region, zoneName, carrierName } };
+  const quote = calculateQuote(items, pricingCoupon, input.paymentMethod === "bank_transfer", percentages, rate, threshold);
+  return { items, coupon, deliveryOptions: null, quote: { ...showLoyalty(quote), region, zoneName, carrierName } };
 }

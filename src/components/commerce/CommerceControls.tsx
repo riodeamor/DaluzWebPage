@@ -82,6 +82,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
     <div aria-live="polite">
       {pending && <p>Calculando…</p>}{error && <p role="alert">{error}</p>}
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
+      {!!quote?.loyalty?.applied && <p>Descuento por puntos: −{money(quote.loyalty.applied * 10)}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
       {!pending && !error && missingForFreeShipping > 0 && quote?.shipping !== 0 && (
         <p>Te faltan <strong>{money(missingForFreeShipping)}</strong> en productos para el envío gratis con esta opción.</p>
