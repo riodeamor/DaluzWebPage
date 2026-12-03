@@ -337,7 +337,7 @@ export default function ProductForm({
     }
     const dimensions = formData.dimensions;
     if (dimensions && JSON.stringify(dimensions) !== JSON.stringify(initialDataState?.dimensions)) {
-      const fields = [dimensions.length_cm, dimensions.width_cm, dimensions.height_cm, dimensions.shipping_weights?.content_g];
+      const fields = [dimensions.length_cm, dimensions.width_cm, dimensions.height_cm, dimensions.shipping_weights?.content_g, dimensions.shipping_weights?.total_g];
       const container = dimensions.shipping_weights?.container_g;
       if (fields.some(value => value != null && (!Number.isFinite(value) || value <= 0)) ||
           (container != null && (!Number.isFinite(container) || container < 0))) {
@@ -1435,11 +1435,11 @@ export default function ProductForm({
 
                 <div className="border-t pt-6 space-y-3">
                   <h3 className="text-sm font-medium">Medidas y peso para el envío</h3>
-                  <p className="text-sm text-gray-600">Medí una unidad con el envase cerrado y la protección que lleva dentro de la caja de envío. El carrito usa estos datos para elegir la caja y suma el peso de la caja por separado.</p>
+                  <p className="text-sm text-gray-600">Medí una unidad con el envase cerrado y la protección que lleva dentro de la caja de envío. Si cargás el peso total, el carrito usa ese valor y suma el peso de la caja por separado.</p>
                   <div className="grid gap-3 sm:grid-cols-3">
-                    {[["length_cm", "Largo (cm)"], ["width_cm", "Ancho (cm)"], ["height_cm", "Alto (cm)"], ["content_g", "Peso del contenido (g)"], ["container_g", "Peso del envase y la protección (g)"]].map(([key, label]) => {
+                    {[["length_cm", "Largo (cm)"], ["width_cm", "Ancho (cm)"], ["height_cm", "Alto (cm)"], ["total_g", "Peso total por unidad (g)"], ["content_g", "Peso del contenido (g)"], ["container_g", "Peso del envase y la protección (g)"]].map(([key, label]) => {
                       const dimensions = formData.dimensions && typeof formData.dimensions === "object" ? formData.dimensions : {};
-                      const isWeight = key === "content_g" || key === "container_g";
+                      const isWeight = key.endsWith("_g");
                       const values = isWeight ? dimensions.shipping_weights ?? {} : dimensions;
                       return <div className="space-y-2" key={key}>
                         <Label htmlFor={`shipping-${key}`}>{label}</Label>

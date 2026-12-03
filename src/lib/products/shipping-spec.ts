@@ -17,13 +17,13 @@ export function readShippingSpec(dimensions: unknown, variantId: string | null) 
   if (!dimensions || typeof dimensions !== "object") return null;
   const data = dimensions as Record<string, unknown>;
   const candidates = data.variant_shipping;
-  const weights = data.shipping_weights;
+  const weights = data.shipping_weights as Record<string, unknown> | undefined;
   const parsed = shippingSpec.safeParse(variantId
     ? candidates && typeof candidates === "object" && Object.prototype.hasOwnProperty.call(candidates, variantId)
       ? (candidates as Record<string, unknown>)[variantId]
       : undefined
-    : { content_g: (weights as Record<string, unknown> | undefined)?.content_g,
-        container_g: (weights as Record<string, unknown> | undefined)?.container_g,
+    : { content_g: weights?.total_g ?? weights?.content_g,
+        container_g: weights?.total_g != null ? 0 : weights?.container_g,
         length_cm: data.length_cm, width_cm: data.width_cm, height_cm: data.height_cm });
   if (!parsed.success) return null;
   const { content_g, container_g, length_cm, width_cm, height_cm } = parsed.data;
