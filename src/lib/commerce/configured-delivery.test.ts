@@ -11,6 +11,7 @@ it("loads configured postal services and rejects a stale selection after a rate 
     id: "pickup", name: "Sucursal", modality: "branch",
     branch_name: "Retiro de prueba", branch_address: "Calle 123", branch_postal_code: "5111",
     eligible_for_free_shipping: true, volumetric_divisor: 5000,
+    parcel_pilot: null as unknown,
     carrier: { code: "andreani" },
     region: { coverage: [{ province: null, city: null, postal_from: 5109, postal_to: 5111 }] },
     rates: [rate],
@@ -117,4 +118,17 @@ it("loads configured postal services and rejects a stale selection after a rate 
   const below = (await quoteConfiguredDelivery(db, { ...discounted, coupon: { ...coupon, value: 3001 } }))!;
   expect(below).toHaveLength(2);
   expect(below.every(option => option.customerShippingArs === option.carrierCostArs && option.carrierCostArs > 0)).toBe(true);
+  const productId = "00000000-0000-4000-8000-261203000600";
+  const rateId = "00000000-0000-4000-8000-261203000512";
+  for (const service of pilotRows) {
+    service.parcel_pilot = { productId, rateId, dimensions: [17, 14, 11], weightG: 630 };
+    service.rates = [{ ...rate, id: rateId, rate_ars: service.modality === "branch" ? 5754 : 9041 }];
+  }
+  const pureza = { ...pilot, items: [{ ...pilot.items[0], productId, quantity: 1 }],
+    products: [{ ...pilot.products[0], id: productId, dimensions: {
+      length_cm: 15, width_cm: 5.8, height_cm: 5.8, shipping_weights: { total_g: 450 },
+    } }],
+  };
+  expect((await quoteConfiguredDelivery(db, pureza))?.map(option => option.customerShippingArs)).toEqual([9041, 5754]);
+  expect(await quoteConfiguredDelivery(db, { ...pureza, items: [{ ...pureza.items[0], quantity: 2 }] })).toBeNull();
 });
