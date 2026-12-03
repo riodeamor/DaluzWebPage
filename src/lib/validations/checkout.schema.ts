@@ -34,6 +34,7 @@ export const checkoutPayloadSchema = z.object({
   // .default protege a clientes cacheados que todavia no mandan el campo:
   // siguen funcionando por MercadoPago en vez de romper.
   paymentMethod: z.enum(["mercadopago", "bank_transfer"]).default("mercadopago"),
+  orderGiftId: z.string().uuid().optional(),
   loyaltyPoints: z.number().int().min(0).max(1500).multipleOf(100).optional(),
   couponCode: z.string().trim().toUpperCase().max(40).optional(),
   checkoutRequestId: z.string().uuid().optional(),

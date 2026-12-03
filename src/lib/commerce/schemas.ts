@@ -18,6 +18,7 @@ export const quoteSchema = z.object({
   items: z.array(cartItemSchema).min(1).max(100),
   postalCode: z.string().trim().max(12).optional(),
   deliveryServiceId: z.string().uuid().optional(),
+  orderGiftId: z.string().uuid().optional(),
   loyaltyPoints: z.number().int().min(0).max(1500).multipleOf(100).optional(),
   couponCode: z.string().trim().toUpperCase().max(40).optional(),
   paymentMethod: z.enum(["mercadopago", "bank_transfer"]).default("mercadopago"),

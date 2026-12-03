@@ -48,6 +48,8 @@ type CartAction =
   | { type: "LOAD_CART"; payload: CartItem[] };
 
 interface CartContextType extends CartState {
+  orderGiftId: string;
+  setOrderGiftId: (id: string) => void;
   deliveryServiceId: string;
   setDeliveryServiceId: (value: string) => void;
   postalCode: string;
@@ -335,6 +337,7 @@ interface CartProviderProps {
 
 export function CartProvider({ children }: CartProviderProps) {
   const [state, dispatch] = useReducer(cartReducer, initialState);
+  const [orderGiftId, setOrderGiftId] = useState("");
   const [deliveryServiceId, setDeliveryServiceId] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [couponCode, setCouponCode] = useState("");
@@ -385,6 +388,7 @@ export function CartProvider({ children }: CartProviderProps) {
   const clearCart = () => {
     dispatch({ type: "CLEAR_CART" });
     setCouponCode("");
+    setOrderGiftId("");
   };
 
   const toggleCart = () => {
@@ -397,7 +401,7 @@ export function CartProvider({ children }: CartProviderProps) {
 
   const value: CartContextType = {
     ...state,
-    deliveryServiceId, setDeliveryServiceId, postalCode, setPostalCode, couponCode, setCouponCode,
+    orderGiftId, setOrderGiftId, deliveryServiceId, setDeliveryServiceId, postalCode, setPostalCode, couponCode, setCouponCode,
     addItem,
     removeItem,
     updateQuantity,

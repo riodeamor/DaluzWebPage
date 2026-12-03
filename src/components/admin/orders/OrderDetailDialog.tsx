@@ -90,6 +90,12 @@ export default function OrderDetailDialog({
           {/* Order Items */}
           <div>
             <h4 className="font-semibold text-azul-profundo mb-3">Productos</h4>
+            {order.order_gift && (
+              <p className="mb-3 rounded border p-3">
+                <strong>Regalo por monto</strong> · {order.order_gift.product}
+                {order.order_gift.variety && ` · ${order.order_gift.variety}`}
+              </p>
+            )}
             <div className="space-y-2">
               {(order.order_items ?? []).map((item, index) => (
                 <div

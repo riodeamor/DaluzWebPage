@@ -8,7 +8,7 @@ import { purchasePoints, remainingForThreshold } from "@/lib/commerce/loyalty";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { Quote } from "@/lib/commerce/pricing";
 export default function CommerceControls({ quote, error, pending, includePostal = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean }) {
-  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId } = useCart();
+  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, setOrderGiftId } = useCart();
   const { user } = useAuthContext();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState(couponCode);
@@ -60,7 +60,33 @@ export default function CommerceControls({ quote, error, pending, includePostal 
         </span>
       </label>)}
     </fieldset> : null}
-    {includePostal && !pending && !error && quote?.giftPreview && (
+    {!pending && !error && quote?.orderGifts && (
+      <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Regalo por monto">
+        {quote.orderGifts.next !== null && (
+          <p>Sumá {money(quote.orderGifts.missing)} en productos para elegir {quote.orderGifts.next === 88_000 ? "un regalo especial" : "un detalle"}.</p>
+        )}
+        {quote.orderGifts.options.length > 0 && (
+          <>
+            <strong>{quote.orderGifts.selectedId ? "Tu regalo está seleccionado" : "Ya podés elegir tu regalo"}</strong>
+            <ul className="flex snap-x gap-2 overflow-x-auto pb-2">
+              {quote.orderGifts.options.map(option => (
+                <li key={option.id} className="min-w-32 shrink-0 snap-start">
+                  <button type="button" aria-pressed={orderGiftId === option.id}
+                    className="rounded border border-[#fff2e9]/40 px-3 py-2 text-left aria-pressed:bg-[#fff2e9] aria-pressed:text-[#4a0d10]"
+                    onClick={() => setOrderGiftId(option.id)}>
+                    {option.product}{option.variety && <span className="block">{option.variety}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    )}
+    {orderGiftId && !pending && (
+      <button type="button" onClick={() => setOrderGiftId("")} className="underline">Quitar regalo</button>
+    )}
+    {includePostal && !pending && !error && !quote?.orderGifts && quote?.giftPreview && (
       <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Vista previa de regalos">
         <strong>Regalos por monto · vista previa</strong>
         {quote.giftPreview.reached !== null && (

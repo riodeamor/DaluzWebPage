@@ -4,6 +4,7 @@ import { resolveCheckoutItems } from "@/lib/payments/checkout-catalog";
 import { calculateQuote, postalRegion, QuoteError, type Coupon } from "./pricing";
 import { readFreeShippingThreshold } from "./free-shipping";
 import { quoteConfiguredDelivery } from "./configured-delivery";
+import { resolveOrderGift } from "./order-gifts";
 import { quoteLoyaltyRedemption } from "./discount-redemption";
 import type { z } from "zod";
 import type { quoteSchema } from "./schemas";
@@ -39,12 +40,15 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
     throw new QuoteError("El descuento por puntos está disponible por transferencia y sin otro cupón.");
   }
 
+  const productsQuote = calculateQuote(items, pricingCoupon, false, {}, null, threshold);
+  const { gifts, parcelItem, parcelProduct } = await resolveOrderGift(db, productsQuote.netProducts, input.orderGiftId);
   const showLoyalty = (quote: ReturnType<typeof calculateQuote>) => ({
-    ...quote, ...(loyalty ? { loyalty } : {}),
+    ...quote, ...(gifts ? { orderGifts: gifts } : {}), ...(loyalty ? { loyalty } : {}),
     ...(requestedPoints ? { coupon: null, couponDiscount: 0 } : {}),
   });
   const options = region && input.postalCode
-    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items, products, coupon: pricingCoupon, threshold })
+    ? await quoteConfiguredDelivery(db, { postalCode: input.postalCode, items: parcelItem ? [...items, parcelItem] : items,
+      products: parcelProduct ? [...products, parcelProduct] : products, coupon: pricingCoupon, threshold })
     : null;
   if (options) {
     const delivery = options.find(option => option.serviceId === input.deliveryServiceId);
@@ -55,7 +59,6 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
       deliveryOptions: options.map(({ carrierCostArs, parcels, ...option }) => option),
     } };
   }
-  const productsQuote = calculateQuote(items, pricingCoupon, false, {}, null, threshold);
   const qualifiesFree = threshold !== null && productsQuote.netProducts >= threshold;
   let rate: number | null = null, zoneName: string | null = null, carrierName: string | null = null;
   if (region) {
