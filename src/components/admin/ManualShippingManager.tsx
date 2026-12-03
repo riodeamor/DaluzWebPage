@@ -120,6 +120,7 @@ function Form({ kind, row, defaults, data, saved, cancel }: { kind: ManualKind; 
       }));
     }}>Precargar sucursal de Correo Argentino en Unquillo</Button>}
     {kind === "services" && <p className="text-sm">Una sucursal de retiro es el destino del cliente. Para cotizar por código postal, cargá un rango sin provincia ni localidad y confirmá la tarifa y el divisor volumétrico del transportista.</p>}
+    {kind === "rates" && <p className="text-sm">Cargá un precio por tramo y por servicio. El peso para cobrar es el mayor entre el peso de la caja armada y el peso calculado a partir de sus medidas. El límite superior queda afuera. Por ejemplo, para incluir 500 g, escribí 501 como límite superior. Podés guardar la tarifa inactiva mientras confirmás el precio con el transportista.</p>}
     <fieldset disabled={busy} className="space-y-3">{fields[kind].map(field => {
       const options: Row[] = field.options === "variants" ? ((data.products?.find(p => p.id === draft.product_id)?.product_variants || []) as Row[]).map(v => ({ ...v, name: String(v.title) })) : data[field.options || ""] || [];
       if (field.type === "coverage") {
