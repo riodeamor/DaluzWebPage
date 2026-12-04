@@ -102,8 +102,16 @@ export async function GET(
       ? avgRating.reduce((sum, review) => sum + review.rating, 0) / avgRating.length
       : 0;
 
+    const reviewIds = (reviews ?? []).map(review => review.id);
+    const photos = reviewIds.length && process.env.DALUZ_LOYALTY_REVIEW_PHOTO_POINTS
+      ? (await supabase.from("loyalty_media_submissions").select("id,review_id")
+          .eq("mission", "review_photo").eq("status", "approved").in("review_id", reviewIds)).data
+      : null;
+    const photoByReview = new Map((photos ?? []).map(photo => [photo.review_id, photo.id]));
     return NextResponse.json({
-      reviews: reviews || [],
+      reviews: (reviews ?? []).map(review => ({
+        ...review, ...(photoByReview.has(review.id) ? { photo_url: `/api/loyalty/review-photo/${photoByReview.get(review.id)}` } : {}),
+      })),
       pagination: {
         page,
         limit,

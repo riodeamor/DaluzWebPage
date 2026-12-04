@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,6 +30,7 @@ interface ReviewItemProps {
     rating: number;
     title?: string;
     comment?: string;
+    photo_url?: string;
     is_verified_purchase: boolean;
     created_at: string;
     updated_at: string;
@@ -233,6 +235,10 @@ export function ReviewItem({
           )}
 
           {/* Comment */}
+          {review.photo_url && <a className="block underline" href={review.photo_url} target="_blank" rel="noreferrer" aria-label="Abrir foto de la reseña">
+            <Image src={review.photo_url} alt="Foto compartida en la reseña" width={160} height={160} unoptimized
+              className="h-28 w-28 rounded object-cover" />
+          </a>}
           {review.comment && (
             <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">
               {review.comment}

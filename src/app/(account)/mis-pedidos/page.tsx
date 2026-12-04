@@ -1,5 +1,6 @@
 "use client";
 
+import MediaMission from "./MediaMission";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@/contexts/AuthContext";
@@ -32,6 +33,7 @@ interface Order {
   mercadopago_payment_id?: string;
   payment_method?: string;
   order_items: Array<{
+    product_id?: string;
     product_name: string;
     quantity: number;
     unit_price: number;
@@ -43,6 +45,10 @@ export default function OrdersPage() {
   const { user } = useAuthContext();
   const router = useRouter();
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
+  const [media, setMedia] = useState<{
+    reviewPhotoPoints: number; storyPoints: number;
+    submissions: { product_id: string; mission: string; status: "pending" | "approved" | "rejected" }[];
+  } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +70,7 @@ export default function OrdersPage() {
       
       const data = await response.json();
       setOrders(data.orders || []);
+      setMedia(data.mediaMissions ?? null);
     } catch (err) {
       console.error('Error fetching orders:', err);
       setError('No se pudieron cargar tus pedidos');
@@ -279,6 +286,16 @@ export default function OrdersPage() {
                           <p className="text-xs text-[#16345F]">Variante: {item.variant_title}</p>
                         )}
                         <p className="text-sm text-[#16345F]">Cantidad: {item.quantity}</p>
+                        {media && order.status === "delivered" && order.payment_status === "paid" && item.product_id && (
+                          <div className="mt-2 space-y-1 text-sm">
+                            {media.reviewPhotoPoints > 0 && <MediaMission orderId={order.id} productId={item.product_id}
+                              mission="review_photo" points={media.reviewPhotoPoints}
+                              status={media.submissions.find(entry => entry.product_id === item.product_id && entry.mission === "review_photo")?.status} />}
+                            {media.storyPoints > 0 && <MediaMission orderId={order.id} productId={item.product_id}
+                              mission="product_story" points={media.storyPoints}
+                              status={media.submissions.find(entry => entry.product_id === item.product_id && entry.mission === "product_story")?.status} />}
+                          </div>
+                        )}
                       </div>
                       <p className="font-semibold text-azul-profundo">
                         {formatPrice(item.unit_price)}

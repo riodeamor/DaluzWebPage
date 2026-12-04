@@ -165,6 +165,7 @@ export default function AdminReviewsPage() {
           >
             Gestión de Reseñas
           </h1>
+          <a className="underline" href="/admin/misiones">Revisar misiones de fotos e historias</a>
           <p style={{ color: "var(--admin-text-secondary)" }}>
             Administra y modera las reseñas de productos
           </p>

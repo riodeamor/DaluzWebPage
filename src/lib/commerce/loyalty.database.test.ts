@@ -128,6 +128,39 @@ it("credits each delivered paid order once and restricts each balance to its own
     expect(await balance(shopper)).toBe(130);
     await db.query("UPDATE public.orders SET status = 'cancelled' WHERE id = $1", [competingOrder]);
     expect(await balance(shopper)).toBe(1230);
+
+    await db.exec(`
+      CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean,
+        file_size_limit integer, allowed_mime_types text[]);
+      CREATE TABLE public.products (id uuid PRIMARY KEY);
+      INSERT INTO public.products VALUES ('${order}');
+      ALTER TABLE public.reviews ADD COLUMN id uuid PRIMARY KEY DEFAULT gen_random_uuid();
+    `);
+    await db.exec(readFileSync("supabase/migrations/20261203000005_loyalty_media_missions.sql", "utf8"));
+    const story = "00000000-0000-0000-0000-000000000008";
+    const photo = "00000000-0000-0000-0000-000000000009";
+    await db.exec(`
+      INSERT INTO public.loyalty_media_submissions
+        (id, user_id, product_id, order_id, mission, instagram_handle, points)
+        VALUES ('${story}', '${shopper}', '${order}', '${order}', 'product_story', 'da.luz', 60);
+      INSERT INTO public.loyalty_media_submissions
+        (id, user_id, product_id, order_id, review_id, mission, image_path, points)
+        SELECT '${photo}', '${shopper}', '${order}', '${order}', id, 'review_photo', 'private/example', 40
+        FROM public.reviews;
+    `);
+    const moderate = async (id: string) => (await db.query<{ result: boolean }>(
+      "SELECT public.moderate_loyalty_media($1, true) AS result", [id],
+    )).rows[0].result;
+    await db.exec("UPDATE public.reviews SET is_approved = false");
+    expect(await moderate(photo)).toBe(false);
+    expect(await moderate(story)).toBe(true);
+    expect(await moderate(story)).toBe(false);
+    await db.exec("UPDATE public.reviews SET is_approved = true");
+    expect(await moderate(photo)).toBe(true);
+    expect(await balance(shopper)).toBe(1330);
+    await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = '${shopper}'`);
+    await expect(db.query("SELECT image_path FROM public.loyalty_media_submissions")).rejects.toThrow(/permission denied/);
+    await db.exec("RESET ROLE");
   } finally {
     await db.close();
   }
