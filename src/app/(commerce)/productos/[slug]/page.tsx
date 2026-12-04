@@ -391,7 +391,6 @@ export default function ProductDetailPage() {
       installments6Enabled: product.installments_6_enabled,
     });
 
-    toast.success(`${product.name} agregado al carrito`);
   };
 
   const handleEditReview = (review: any) => {
@@ -1867,7 +1866,6 @@ export default function ProductDetailPage() {
                         installments6Enabled: product.installments_6_enabled,
                       });
 
-                      toast.success(`${product.name} agregado al carrito`);
                     }}
                     variant="elegant"
                   />
@@ -1947,7 +1945,6 @@ export default function ProductDetailPage() {
                             installments6Enabled: product.installments_6_enabled,
                           });
 
-                          toast.success(`${product.name} agregado al carrito`);
                         }}
                         variant="elegant"
                       />

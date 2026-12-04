@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/contexts/CartContext";
-import { toast } from "sonner";
 import { useStoreCategories } from "@/hooks/useStoreCategories";
 import { fetchLineProducts } from "@/lib/products/featured-line";
 import LineSolid, { getLinePresentation } from "@/components/commerce/LineSolid";
@@ -192,7 +191,6 @@ export default function FeaturedLineSection({
       installments6Enabled: product.installments_6_enabled,
     });
 
-    toast.success(`${product.name} agregado al carrito`);
   };
 
   if (!selectedLine) return null;
