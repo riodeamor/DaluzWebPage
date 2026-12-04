@@ -2,7 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { quoteConfiguredDelivery, requireDeliverySelection } from "./configured-delivery";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 it("loads configured postal services and rejects a stale selection after a rate change", async () => {
   vi.stubEnv("DALUZ_PARCEL_DELIVERY", "1");
@@ -131,4 +134,39 @@ it("loads configured postal services and rejects a stale selection after a rate 
   };
   expect((await quoteConfiguredDelivery(db, pureza))?.map(option => option.customerShippingArs)).toEqual([9041, 5754]);
   expect(await quoteConfiguredDelivery(db, { ...pureza, items: [{ ...pureza.items[0], quantity: 2 }] })).toBeNull();
+
+  vi.stubEnv("MICORREO_API_USER", "test-user");
+  vi.stubEnv("MICORREO_API_PASSWORD", "test-password");
+  vi.stubEnv("MICORREO_CUSTOMER_ID", "test-customer");
+  vi.stubEnv("MICORREO_API_ENV", "test");
+  const fetchMiCorreo = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith("/token")) return Response.json({ token: "test-token" });
+    if (url.includes("/agencies?")) return Response.json([{ code: "CBA", name: "Córdoba Central", status: "ACTIVE",
+      services: { pickupAvailability: true }, location: { address: { streetName: "Colón", streetNumber: "210",
+        locality: "Córdoba", postalCode: "X5000AAA" } },
+    }]);
+    expect(JSON.parse(String(init.body))).toMatchObject({ postalCodeOrigin: "5111", postalCodeDestination: "5000" });
+    return Response.json({ rates: [
+      { productType: "CP", deliveredType: "D", price: 9041 },
+      { productType: "CP", deliveredType: "S", price: 5754 },
+    ] });
+  });
+  vi.stubGlobal("fetch", fetchMiCorreo);
+  const origin = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+    maybeSingle: async () => ({ data: { postal_code: "5111" }, error: null }),
+  };
+  const liveDb = { from: (table: string) => table === "shipping_dispatch_points" ? origin : db.from(table) } as unknown as SupabaseClient;
+  const live = (await quoteConfiguredDelivery(liveDb, pureza))!;
+  expect(live).toMatchObject([
+    { serviceId: "micorreo:domicile", customerShippingArs: 9041, parcels: [{ weightG: 630 }] },
+    { serviceId: "micorreo:branch:CBA", customerShippingArs: 5754, destination: { name: "Córdoba Central" } },
+  ]);
+  const largeCart = { ...pureza, items: [{ ...pureza.items[0], quantity: 50 }] };
+  const multi = (await quoteConfiguredDelivery(liveDb, largeCart))!;
+  expect(multi[0].parcels.length).toBeGreaterThan(1);
+  expect(multi[0].customerShippingArs).toBe(9041 * multi[0].parcels.length);
+  const eligible = { ...pureza, threshold: 77000, coupon, items: [{ ...pureza.items[0], price: 80000 }] };
+  expect((await quoteConfiguredDelivery(liveDb, eligible))?.map(option => option.customerShippingArs)).toEqual([0, 0]);
+  fetchMiCorreo.mockRejectedValue(new Error("temporarily unavailable"));
+  expect(await quoteConfiguredDelivery(liveDb, largeCart)).toBeNull();
 });

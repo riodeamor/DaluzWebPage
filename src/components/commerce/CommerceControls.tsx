@@ -53,7 +53,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
       {quote?.freeShippingThreshold !== null && quote?.freeShippingThreshold !== undefined && <p>Envío gratis con subtotal de productos después del cupón desde {money(quote.freeShippingThreshold)}.</p>}
-      {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
+      {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Tarifa regional · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
       {quote?.shipping === 0 && <p className="font-semibold">¡Tenés envío gratis!</p>}
       {quote && quote.shipping === null && <p>{quote.deliveryOptions
         ? quote.deliveryOptions.length ? "Elegí una opción para calcular el total." : "No hay una tarifa disponible para este pedido y código postal."

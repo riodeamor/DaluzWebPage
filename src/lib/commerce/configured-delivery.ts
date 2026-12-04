@@ -5,10 +5,22 @@ import type { CheckoutProduct } from "@/lib/payments/checkout-catalog";
 import { readShippingSpec } from "@/lib/products/shipping-spec";
 import { quoteDeliveryOptions } from "./delivery-options";
 import { QuoteError, type Coupon } from "./pricing";
-import type { ShippingBox } from "./shipping-parcels";
+import { planShippingParcels, type ShippingBox } from "./shipping-parcels";
+import { miCorreoClient } from "./micorreo";
 import { z } from "zod";
 
 const paqArMinimum: ShippingBox["outside"] = [16, 11, 0.5];
+const boxes: ShippingBox[] = [
+  { id: "small", inside: [8, 8, 8], outside: [10, 10, 10], emptyWeightG: 150 },
+  { id: "medium", inside: [15, 12, 9], outside: [17, 14, 11], emptyWeightG: 180 },
+  { id: "large", inside: [18, 18, 18], outside: [20, 20, 20], emptyWeightG: 220 },
+  { id: "wholesale", inside: [35, 25, 20], outside: [36, 26, 21], emptyWeightG: 250 },
+];
+const paqArBoxes = boxes.filter(box => box.outside[0] >= 16 && box.outside[1] >= 11);
+const priorityProvinces: Record<string, string> = {
+  "4400": "A", "5500": "M", "5000": "X", "3000": "S", "2000": "S",
+  "8370": "Q", "8300": "Q", "8400": "R", "4600": "Y", "4700": "K", "1000": "C",
+};
 const positive = z.number().finite().positive();
 const parcelPilot = z.object({
   productId: z.string().uuid(), rateId: z.string().uuid(),
@@ -78,19 +90,51 @@ export async function quoteConfiguredDelivery(db: SupabaseClient, input: {
         branchAddress: row.branch_address, branchPostalCode: row.branch_postal_code });
     }
   }
-  // Keep the regional quote for destinations without a configured parcel service.
-  if (!services.length) return null;
-  const options = quoteDeliveryOptions({
-    items: input.items, catalog: input.products.map(({ id, dimensions }) => ({ id, dimensions })), coupon: input.coupon, threshold: input.threshold,
-    services,
-    boxes: [
-      { id: "small", inside: [8, 8, 8], outside: [10, 10, 10], emptyWeightG: 150 },
-      { id: "medium", inside: [15, 12, 9], outside: [17, 14, 11], emptyWeightG: 180 },
-      { id: "large", inside: [18, 18, 18], outside: [20, 20, 20], emptyWeightG: 220 },
-      // Estimated exterior dimensions and tare for the wholesale carton.
-      { id: "wholesale", inside: [35, 25, 20], outside: [36, 26, 21], emptyWeightG: 250 },
-    ],
+  const catalog = input.products.map(({ id, dimensions }) => ({ id, dimensions }));
+  const quote = (available: Service[], cartons: ShippingBox[]) => quoteDeliveryOptions({
+    ...input, catalog, services: available, boxes: cartons,
   });
+  const client = miCorreoClient();
+  let live: Service[] = [];
+  const destination = input.postalCode.trim().toUpperCase();
+  if (client && /^(?:\d{4}|[A-Z]\d{4}[A-Z]{3})$/.test(destination)) {
+    const origin = await db.from("shipping_dispatch_points").select("postal_code")
+      .eq("id", policy.default_dispatch_point_id).eq("is_active", true).maybeSingle();
+    const plan = planShippingParcels(input.items.map(item => ({ quantity: item.quantity,
+      ...readShippingSpec(dimensionsByProduct.get(item.productId), item.variantId ?? null)!,
+    })), paqArBoxes);
+    const parcels = [...new Map((plan ?? []).map(parcel => [`${parcel.dimensions.join("x")}:${parcel.weightG}`, parcel])).values()];
+    if (origin.data?.postal_code && parcels.length && parcels.length <= 12) {
+      const province = destination.length === 8 ? destination[0] : priorityProvinces[String(postal)];
+      try {
+        const [prices, branches] = await Promise.all([
+          Promise.all(parcels.map(async parcel => ({ parcel,
+            rates: await client.rates(origin.data!.postal_code, String(postal).padStart(4, "0"), parcel),
+          }))),
+          province ? client.branches(String(postal), province).catch(() => []) : [],
+        ]);
+        const service = (type: "D" | "S") => ({
+          eligibleForFreeShipping: policy.free_shipping_enabled,
+          volumetricDivisor: null,
+          rates: prices.flatMap(({ parcel, rates }) => {
+            const matches = rates.filter(rate => rate.deliveredType === type);
+            if (matches.length !== 1) return [];
+            return [{ id: `micorreo:${type}:${parcel.dimensions.join("x")}:${parcel.weightG}`,
+              amountArs: matches[0].price, exactParcel: { dimensions: parcel.dimensions, weightG: parcel.weightG } }];
+          }),
+        });
+        live = [{ ...service("D"), id: "micorreo:domicile", name: "PAQ.AR Clásico", modality: "domicile" },
+          ...branches.map((branch): Service => ({ ...service("S"), id: `micorreo:branch:${branch.id}`,
+            name: "PAQ.AR Clásico", modality: "branch", branchName: branch.name,
+            branchAddress: branch.address, branchPostalCode: branch.postalCode,
+          }))];
+      } catch {
+        // A carrier error or an invalid response leaves the existing regional quote available.
+      }
+    }
+  }
+  const liveOptions = live.length ? quote(live, paqArBoxes) : [];
+  const options = liveOptions.length ? liveOptions : quote(services, boxes);
   if (!options.length && services.every(service => service.volumetricDivisor === null)) return null;
   return options.map(option => ({
     ...option,

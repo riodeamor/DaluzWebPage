@@ -29,6 +29,12 @@ Cotización consultada en MiCorreo para despacho en la sucursal de Río Ceballos
 
 La caja mayorista participa en el cálculo por bulto con 250 g de tara y medidas exteriores estimadas de 36 × 26 × 21 cm. El sistema suma el peso de los productos y compara el costo de las combinaciones según el servicio y el destino.
 
+### Activación del cotizador de MiCorreo
+
+Cargar en el servidor el usuario y contraseña de integración de Correo Argentino y el identificador de cliente de Da Luz mediante las variables MICORREO_API_USER, MICORREO_API_PASSWORD y MICORREO_CUSTOMER_ID. Usar MICORREO_API_ENV=test con credenciales de QA. Conservar DALUZ_PARCEL_DELIVERY=1 y el origen activo de Río Ceballos. La API se usa para cotizar y listar sucursales. El código utiliza un CPA completo para buscar sucursales fuera de los CP prioritarios que ya tienen provincia identificada. El precio a domicilio admite CP de cuatro dígitos. Para un carrito sin medidas, se usa la tarifa regional configurada.
+
+Validar en el entorno de ensayo antes de habilitar credenciales productivas. Usar CP reales de pedidos de Salta, Mendoza, Córdoba Capital y pueblos de Córdoba, Santa Fe y sus localidades, Rosario, San Martín de los Andes, Neuquén, Bariloche, Jujuy, Catamarca y Buenos Aires. Confirmar la disponibilidad de las modalidades y comparar con MiCorreo solo una caja de referencia por destino.
+
 ### Carga del piloto para el CP 5000
 
 PAQ.AR Clásico desde Río Ceballos a Córdoba Capital. MiCorreo cotizó estos cortes con un paquete de 16 × 11 × 5 cm y $1.000 de valor declarado. Los límites del Admin están en gramos y el superior queda excluido.

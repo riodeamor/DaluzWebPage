@@ -45,7 +45,7 @@ export default function ProductShippingQuote({ item }: {
         </ul> : null}
         {quote?.deliveryOptions?.length === 0 && <p>No hay una tarifa disponible para este producto y código postal.</p>}
         {quote && !quote.deliveryOptions && quote.shipping !== null &&
-          <p>Envío estimado · {quote.shipping === 0 ? "Gratis" : pesos.format(quote.shipping)}</p>}
+          <p>Tarifa regional · {quote.shipping === 0 ? "Gratis" : pesos.format(quote.shipping)}</p>}
         {quote && <p className="mt-2 text-muted-foreground">El carrito recalcula el envío para todos los productos y los descuentos aplicados.</p>}
       </div>
     </details>
