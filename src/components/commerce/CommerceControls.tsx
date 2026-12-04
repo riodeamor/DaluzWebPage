@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { purchasePoints, remainingForThreshold } from "@/lib/commerce/loyalty";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { Quote } from "@/lib/commerce/pricing";
-export default function CommerceControls({ quote, error, pending, includePostal = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean }) {
+export default function CommerceControls({ quote, error, pending, includePostal = false, standalone = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean; standalone?: boolean }) {
   const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, setOrderGiftId, pointRewardId, setPointRewardId } = useCart();
   const { user } = useAuthContext();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       </div>
       <a className="inline-block underline" href="https://www.correoargentino.com.ar/formularios/cpa" target="_blank" rel="noopener noreferrer">No sé mi código postal</a>
     </form>}
-    {includePostal ? <details className="commerce-controls__coupon" open={couponCode ? true : undefined}>
+    {standalone ? null : includePostal ? <details className="commerce-controls__coupon" open={couponCode ? true : undefined}>
       <summary>¿Tenés un cupón de descuento?</summary>
       <div className="pt-3">{couponControls}</div>
     </details> : couponControls}
@@ -60,7 +60,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
         </span>
       </label>)}
     </fieldset> : null}
-    {pointRewardId && !pending && (
+    {!standalone && pointRewardId && !pending && (
       <section className="space-y-2" aria-label="Canje por puntos">
         {quote?.pointReward && <p><strong>Canje con puntos</strong> · {quote.pointReward.product}
           {quote.pointReward.variety && ` · ${quote.pointReward.variety}`} · {quote.pointReward.points.toLocaleString("es-AR")} puntos</p>}
@@ -90,7 +90,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
         )}
       </section>
     )}
-    {orderGiftId && !pending && (
+    {!standalone && orderGiftId && !pending && (
       <button type="button" onClick={() => setOrderGiftId("")} className="underline">Quitar regalo</button>
     )}
     {includePostal && !pending && !error && !quote?.orderGifts && quote?.giftPreview && (

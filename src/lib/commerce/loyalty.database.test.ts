@@ -161,6 +161,49 @@ it("credits each delivered paid order once and restricts each balance to its own
     await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = '${shopper}'`);
     await expect(db.query("SELECT image_path FROM public.loyalty_media_submissions")).rejects.toThrow(/permission denied/);
     await db.exec("RESET ROLE");
+
+    await db.exec(`
+      ALTER TABLE public.orders ADD COLUMN checkout_ready boolean DEFAULT false,
+        ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN total_amount numeric NOT NULL DEFAULT 0;
+      CREATE TABLE public.payment_effects (order_id uuid, kind text);
+      CREATE FUNCTION public.confirm_order_payment_once(uuid, jsonb, jsonb) RETURNS boolean
+        LANGUAGE sql AS $$ SELECT false $$;
+      GRANT EXECUTE ON FUNCTION public.confirm_order_payment_once(uuid, jsonb, jsonb) TO service_role;
+    `);
+    await db.exec(readFileSync("supabase/migrations/20261204000000_standalone_point_redemptions.sql", "utf8"));
+    const nextReward = "00000000-0000-0000-0000-000000000010";
+    const outbound = "00000000-0000-0000-0000-000000000011";
+    await db.exec(`
+      UPDATE public.purchase_loyalty_points SET points = 3800 WHERE order_id = '${order}';
+      INSERT INTO public.order_gift_options
+        (id, points_cost, product_name, units, length_cm, width_cm, height_cm, weight_g, is_active)
+      VALUES ('${nextReward}', 1600, 'Sérum', 1, 4, 4, 4, 70, true);
+      INSERT INTO public.orders
+        (id, user_id, currency, payment_status, status, subtotal, discount_amount, shipping_amount,
+          payment_method, transfer_discount_amount, total_amount, checkout_ready)
+      VALUES ('${outbound}', '${shopper}', 'ARS', 'awaiting_transfer', 'pending', 0, 0, 3500,
+        'bank_transfer', 0, 3500, true);
+    `);
+    const bookOnly = async (items: string[]) => (await db.query<{ reserved: boolean }>(
+      "SELECT public.reserve_standalone_rewards($1, $2, $3::uuid[]) AS reserved", [outbound, shopper, items],
+    )).rows[0].reserved;
+    expect(await bookOnly([reward, reward])).toBe(false);
+    expect(await bookOnly([reward, nextReward])).toBe(true);
+    expect(await bookOnly([nextReward, reward])).toBe(true);
+    // 3800 by purchase + 230 mission points, minus 1100 + 1600 + 200 preparation.
+    expect(await balance(shopper)).toBe(1130);
+    expect((await db.query("SELECT id FROM public.available_point_rewards()")).rows).toEqual([]);
+    const confirm = async () => (await db.query<{ paid: boolean }>(
+      "SELECT public.confirm_order_payment_once(id, to_jsonb(orders), '{}'::jsonb) AS paid FROM public.orders WHERE id = $1",
+      [outbound],
+    )).rows[0].paid;
+    expect(await confirm()).toBe(true);
+    expect(await confirm()).toBe(false);
+    expect((await db.query("SELECT kind FROM public.payment_effects WHERE order_id = $1", [outbound])).rows)
+      .toEqual([{ kind: "order_confirmation" }]);
+    await db.query("UPDATE public.orders SET status = 'cancelled' WHERE id = $1", [outbound]);
+    expect(await balance(shopper)).toBe(4030);
   } finally {
     await db.close();
   }

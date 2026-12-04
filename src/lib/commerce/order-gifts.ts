@@ -10,7 +10,7 @@ type RewardShipment = {
 type GiftRow = RewardShipment & { threshold: OrderGiftThreshold };
 type PointRewardRow = RewardShipment & { points_cost: number };
 
-function shipment(selected?: RewardShipment) {
+export function rewardShipment(selected?: RewardShipment) {
   return {
     parcelItem: selected && { productId: selected.id, name: selected.product_name, quantity: 1, price: 0 },
     parcelProduct: selected && {
@@ -30,14 +30,14 @@ export async function availablePointRewards(db: SupabaseClient) {
 }
 
 export async function resolvePointReward(db: SupabaseClient, id: string | undefined, balance: number) {
-  if (!id) return { reward: null, ...shipment() };
+  if (!id) return { reward: null, ...rewardShipment() };
   const row = (await availablePointRewards(db)).find(option => option.id === id);
   if (!row || balance < row.points_cost) {
     throw new QuoteError("El producto canjeable se agotó o tu saldo cambió. Revisá tu elección.");
   }
   return {
     reward: { id: row.id, product: row.product_name, variety: row.variety, points: row.points_cost },
-    ...shipment(row),
+    ...rewardShipment(row),
   };
 }
 
@@ -56,6 +56,6 @@ export async function resolveOrderGift(db: SupabaseClient, netProducts: number, 
       ...progress, options: options.map(row => ({ id: row.id, product: row.product_name, variety: row.variety })),
       selectedId: selected?.id ?? null,
     } : null,
-    ...shipment(selected),
+    ...rewardShipment(selected),
   };
 }

@@ -42,9 +42,7 @@ export default async function TransferPage({
   const service = getServiceClient();
   const { data: order } = await service
     .from("orders")
-    .select(
-      "id, order_number, user_id, total_amount, payment_method, payment_status, transfer_expires_at",
-    )
+    .select("*")
     .eq("id", params.orderId)
     .single();
 
@@ -54,6 +52,7 @@ export default async function TransferPage({
   if (order.payment_method !== "bank_transfer") redirect("/productos");
 
   const expired =
+    order.checkout_ready === false ||
     order.payment_status !== "awaiting_transfer" ||
     (order.transfer_expires_at &&
       new Date(order.transfer_expires_at) < new Date());
@@ -83,6 +82,7 @@ export default async function TransferPage({
 
   return (
     <TransferInstructions
+      preserveCart={Boolean((order as { standalone_point_rewards?: unknown }).standalone_point_rewards)}
       orderNumber={order.order_number}
       amount={formatARS(order.total_amount)}
       cbu={config.cbu}

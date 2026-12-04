@@ -32,6 +32,7 @@ interface Order {
   currency: string;
   mercadopago_payment_id?: string;
   payment_method?: string;
+  standalone_point_rewards?: { product: string; variety: string | null; points: number }[];
   order_items: Array<{
     product_id?: string;
     product_name: string;
@@ -270,6 +271,12 @@ export default function OrdersPage() {
                 {/* Order Items */}
                 <div className="space-y-2">
                   <h4 className="font-semibold text-azul-profundo">Productos:</h4>
+                  {order.standalone_point_rewards?.length ? <ul className="rounded-lg border p-3">
+                    {order.standalone_point_rewards.map((reward, index) => <li key={index}>
+                      {reward.product}{reward.variety ? ` · ${reward.variety}` : ""} · {reward.points.toLocaleString("es-AR")} puntos
+                    </li>)}
+                    <li>Preparación · 200 puntos</li>
+                  </ul> : null}
                   {order.order_items.map((item, index) => (
                     <div 
                       key={index} 

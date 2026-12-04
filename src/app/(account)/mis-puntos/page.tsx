@@ -54,7 +54,7 @@ export default async function MisPuntosPage() {
       {rewards.length > 0 && points !== null
         ? <PointRewardPicker options={rewards.sort((a, b) => a.points_cost - b.points_cost).map(
             ({ id, product_name, variety, points_cost }) => ({ id, product_name, variety, points_cost }),
-          )} balance={points} />
+          )} balance={points} standaloneEnabled={process.env.DALUZ_STANDALONE_POINT_REWARDS === "1"} />
         : <p>El catálogo de productos para canjear está en preparación.</p>}
       {nextPreview !== undefined && points !== null && (
         <p>Te faltan {format.format(nextPreview - points)} puntos para el próximo nivel previsto.</p>

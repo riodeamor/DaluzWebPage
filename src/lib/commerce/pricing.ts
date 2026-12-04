@@ -31,6 +31,7 @@ export interface Coupon {
   updated_at: string;
 }
 export interface Quote {
+  standaloneRewards?: { points: number; preparationPoints: number; rewards: { product: string; variety: string | null; points: number }[] };
   loyalty?: { balance: number; maximum: number; applied: number };
   pointReward?: Awaited<ReturnType<typeof resolvePointReward>>["reward"];
   orderGifts?: Awaited<ReturnType<typeof resolveOrderGift>>["gifts"];

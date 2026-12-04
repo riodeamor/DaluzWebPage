@@ -15,12 +15,16 @@ export const announcementSchema = z.object({
   is_active: z.boolean().default(true), sort_order: z.number().int().min(0).max(10000).default(0),
 });
 export const quoteSchema = z.object({
-  items: z.array(cartItemSchema).min(1).max(100),
+  items: z.array(cartItemSchema).max(100),
   postalCode: z.string().trim().max(12).optional(),
   deliveryServiceId: z.string().uuid().optional(),
+  standaloneRewardIds: z.array(z.string().uuid()).min(1).max(10).optional(),
   pointRewardId: z.string().uuid().optional(),
   orderGiftId: z.string().uuid().optional(),
   loyaltyPoints: z.number().int().min(0).max(1500).multipleOf(100).optional(),
   couponCode: z.string().trim().toUpperCase().max(40).optional(),
   paymentMethod: z.enum(["mercadopago", "bank_transfer"]).default("mercadopago"),
-});
+}).refine(input => input.standaloneRewardIds
+  ? !input.items.length && input.paymentMethod === "bank_transfer" && !input.couponCode
+    && !input.pointRewardId && !input.orderGiftId && !input.loyaltyPoints
+  : input.items.length > 0, "Revisá los productos y el medio de pago del pedido.");
