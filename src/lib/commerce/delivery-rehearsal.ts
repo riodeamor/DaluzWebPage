@@ -11,7 +11,7 @@ export function deliveryRehearsalEnabled() {
 }
 
 export function benefitsRehearsalEnabled() {
-  return deliveryRehearsalEnabled() && process.env.VERCEL_GIT_COMMIT_REF === "codex/ensayo-puntos-beneficios";
+  return deliveryRehearsalEnabled() && ["codex/ensayo-puntos-beneficios", "codex/admin-tarifas-postales"].includes(process.env.VERCEL_GIT_COMMIT_REF ?? "");
 }
 
 export async function saveDeliveryRehearsal(db: SupabaseClient, input: {
