@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
+import { benefitsRehearsalEnabled } from "@/lib/commerce/delivery-rehearsal";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 // Cached config fetch — revalidates every 5 min or on 'config' tag
@@ -61,6 +62,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       configs,
+      benefitsRehearsal: benefitsRehearsalEnabled(),
       timestamp: new Date().toISOString(),
     });
   } catch (error) {

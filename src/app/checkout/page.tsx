@@ -105,8 +105,10 @@ export default function CheckoutPage() {
       .then((r) => r.json())
       .then((res) => {
         const configs = res?.configs ?? {};
+        const benefitsRehearsal = res?.benefitsRehearsal === true;
+        if (benefitsRehearsal) setPaymentMethod("bank_transfer");
         setTransferAvailable(
-          Boolean(configs.bank_transfer_cbu && configs.bank_transfer_alias),
+          benefitsRehearsal || Boolean(configs.bank_transfer_cbu && configs.bank_transfer_alias),
         );
       })
       .catch(() => setTransferAvailable(false));
