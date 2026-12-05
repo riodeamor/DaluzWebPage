@@ -10,7 +10,7 @@ import {
   parseBankTransferConfig,
   BANK_TRANSFER_CONFIG_KEYS,
 } from "@/lib/payments/bank-transfer-config";
-import { deliveryRehearsalEnabled, saveDeliveryRehearsal, usesDeliveryRehearsalDatabase } from "@/lib/commerce/delivery-rehearsal";
+import { benefitsRehearsalEnabled, deliveryRehearsalEnabled, saveDeliveryRehearsal, usesDeliveryRehearsalDatabase } from "@/lib/commerce/delivery-rehearsal";
 import { quoteCart } from "@/lib/commerce/quote";
 import { requireDeliverySelection } from "@/lib/commerce/configured-delivery";
 import { QuoteError } from "@/lib/commerce/pricing";
@@ -88,12 +88,14 @@ export async function POST(req: NextRequest) {
     const requestId = checkoutRequestId || randomUUID();
     const fingerprint = createHash("sha256").update(JSON.stringify({ requestedItems, customerInfo, paymentMethod, couponCode, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds, expectedTotal, deliveryServiceId, deliveryQuoteToken })).digest("hex");
     const rehearsal = deliveryRehearsalEnabled();
+    const benefitsRehearsal = benefitsRehearsalEnabled();
     if (!rehearsal && (usesDeliveryRehearsalDatabase() ||
       (process.env.VERCEL_ENV === "preview" && process.env.DALUZ_PARCEL_DELIVERY === "1"))) {
       return NextResponse.json({ error: "El ensayo requiere la base aislada de Da Luz." }, { status: 503 });
     }
-    if (rehearsal && (loyaltyPoints || orderGiftId || pointRewardId || standaloneRewardIds)) throw new QuoteError("Los regalos y descuentos por puntos no están disponibles en el ensayo de envíos.");
-    if (rehearsal) {
+    if (benefitsRehearsal && paymentMethod !== "bank_transfer") throw new QuoteError("El ensayo de beneficios usa transferencia sin cobro.");
+    if (rehearsal && !benefitsRehearsal) {
+      if (loyaltyPoints || orderGiftId || pointRewardId || standaloneRewardIds) throw new QuoteError("Los regalos y descuentos por puntos no están disponibles en el ensayo de envíos.");
       const { coupon, quote, deliveryOptions } = await quoteCart(serviceClient, {
         items: requestedItems, postalCode: customerInfo.postalCode, couponCode, paymentMethod, deliveryServiceId,
       });
@@ -110,6 +112,7 @@ export async function POST(req: NextRequest) {
       if (existing.checkout_fingerprint !== fingerprint) return NextResponse.json({ error: "Este intento corresponde a otro carrito." }, { status: 409 });
       if (existing.status === "failed" || existing.status === "cancelled") return NextResponse.json({ error: "El intento anterior no está disponible. Volvé a iniciar la compra.", needsNewRequest: true }, { status: 409 });
       if (!existing.checkout_ready && !existing.mercadopago_preference_id) return NextResponse.json({ error: "La compra sigue procesándose. Intentá nuevamente en unos segundos." }, { status: 409 });
+      if (benefitsRehearsal) return NextResponse.json({ method: "delivery_rehearsal", id: existing.id });
       if (existing.payment_method === "bank_transfer") return NextResponse.json({ method: "bank_transfer", redirectUrl: `/checkout/transferencia/${existing.id}` });
       return NextResponse.json({ method: "mercadopago", id: existing.mercadopago_preference_id });
     }
@@ -155,9 +158,8 @@ export async function POST(req: NextRequest) {
       const systemRepo = new SystemRepository(serviceClient);
 
       // Sin datos bancarios cargados no se puede cobrar por transferencia.
-      const configRows = await systemRepo.getConfigs([...BANK_TRANSFER_CONFIG_KEYS]);
-      const bank = parseBankTransferConfig(configRows);
-      if (!bank) {
+      const bank = benefitsRehearsal ? null : parseBankTransferConfig(await systemRepo.getConfigs([...BANK_TRANSFER_CONFIG_KEYS]));
+      if (!bank && !benefitsRehearsal) {
         return NextResponse.json(
           { error: "La transferencia bancaria no esta disponible en este momento." },
           { status: 503 },
@@ -194,11 +196,13 @@ export async function POST(req: NextRequest) {
       await reserveGift(order.id);
       await ready(order.id);
 
+      if (benefitsRehearsal) return NextResponse.json({ method: "delivery_rehearsal", id: order.id });
+
       // Un fallo de mail no puede romper la compra: la pantalla de
       // instrucciones es la fuente de verdad, el mail es respaldo.
       try {
         const fullOrder = await ordersRepo.findByIdWithItems(order.id);
-        if (fullOrder) {
+        if (fullOrder && bank) {
           await EmailNotificationService.sendBankTransferInstructions(
             fullOrder as never,
             bank,

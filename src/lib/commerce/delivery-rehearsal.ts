@@ -10,6 +10,10 @@ export function deliveryRehearsalEnabled() {
     process.env.VERCEL_ENV === "preview" && usesDeliveryRehearsalDatabase();
 }
 
+export function benefitsRehearsalEnabled() {
+  return deliveryRehearsalEnabled() && process.env.VERCEL_GIT_COMMIT_REF === "codex/ensayo-puntos-beneficios";
+}
+
 export async function saveDeliveryRehearsal(db: SupabaseClient, input: {
   userId: string; requestId: string; fingerprint: string;
   delivery: object; totals: object; couponCode: string | null;
