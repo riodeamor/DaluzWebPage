@@ -29,6 +29,12 @@ interface Order {
   created_at: string;
   status: string;
   total_amount: number;
+  subtotal?: number | null;
+  shipping_amount?: number | null;
+  discount_amount?: number | null;
+  shipping_carrier_name?: string | null;
+  order_gift?: { product: string; variety: string | null } | null;
+  point_reward?: { product: string; variety: string | null; points: number } | null;
   currency: string;
   mercadopago_payment_id?: string;
   payment_method?: string;
@@ -40,6 +46,12 @@ interface Order {
     unit_price: number;
     variant_title?: string;
   }>;
+}
+
+function paymentLabel(order: Order) {
+  if (order.payment_method === "bank_transfer") return "Transferencia bancaria";
+  if (order.payment_method === "mercadopago" || order.mercadopago_payment_id) return "Mercado Pago";
+  return order.payment_method || "Sin especificar";
 }
 
 export default function OrdersPage() {
@@ -318,7 +330,7 @@ export default function OrdersPage() {
                     <CreditCard className="h-4 w-4 text-[#005080] mt-0.5" />
                     <div className="flex-1">
                       <p className="text-sm text-azul-profundo">
-                        Método: {order.payment_method || 'MercadoPago'}
+                        Método: {paymentLabel(order)}
                       </p>
                       {order.mercadopago_payment_id && (
                         <p className="text-xs text-[#16345F] mt-1">
@@ -376,22 +388,49 @@ export default function OrdersPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <div>
                         <p className="font-medium text-[#16345F]">Método de Pago:</p>
-                        <p className="text-azul-profundo">Mercado Pago</p>
+                        <p className="text-azul-profundo">{paymentLabel(order)}</p>
                       </div>
-                      <div>
-                        <p className="font-medium text-[#16345F]">Tipo de Envío:</p>
-                        <p className="text-azul-profundo">Envío Standard</p>
-                      </div>
-                      <div>
-                        <p className="font-medium text-[#16345F]">Subtotal:</p>
-                        <p className="text-azul-profundo">{formatPrice(order.total_amount)}</p>
-                      </div>
+                      {order.subtotal != null && (
+                        <div>
+                          <p className="font-medium text-[#16345F]">Subtotal de productos</p>
+                          <p className="text-azul-profundo">{formatPrice(order.subtotal)}</p>
+                        </div>
+                      )}
+                      {order.shipping_amount != null && (
+                        <div>
+                          <p className="font-medium text-[#16345F]">Envío</p>
+                          <p className="text-azul-profundo">
+                            {order.shipping_carrier_name && `${order.shipping_carrier_name} · `}
+                            {formatPrice(order.shipping_amount)}
+                          </p>
+                        </div>
+                      )}
+                      {Boolean(order.discount_amount) && order.discount_amount != null && (
+                        <div>
+                          <p className="font-medium text-[#16345F]">Descuentos</p>
+                          <p className="text-azul-profundo">{formatPrice(order.discount_amount)}</p>
+                        </div>
+                      )}
                       <div>
                         <p className="font-medium text-[#16345F]">Moneda:</p>
                         <p className="text-azul-profundo">{order.currency}</p>
                       </div>
                     </div>
                     
+                    {(order.order_gift || order.point_reward) && (
+                      <ul className="space-y-1 text-sm text-azul-profundo">
+                        {order.order_gift && (
+                          <li>Regalo por monto · {order.order_gift.product}{order.order_gift.variety && ` · ${order.order_gift.variety}`}</li>
+                        )}
+                        {order.point_reward && (
+                          <li>
+                            Canje · {order.point_reward.product}{order.point_reward.variety && ` · ${order.point_reward.variety}`}
+                            {" · "}{order.point_reward.points.toLocaleString("es-AR")} puntos
+                          </li>
+                        )}
+                      </ul>
+                    )}
+
                     <div className="flex justify-end pt-2 border-t border-gray-200">
                       <div className="text-right">
                         <p className="font-semibold text-azul-profundo">
