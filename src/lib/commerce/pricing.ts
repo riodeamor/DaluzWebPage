@@ -1,3 +1,6 @@
+import type { resolveOrderGift, resolvePointReward } from "./order-gifts";
+import type { previewOrderGifts } from "./order-gift-preview";
+
 export class QuoteError extends Error {}
 export type Region = "cordoba" | "centro" | "nacional" | "patagonia" | "respaldo";
 export const REGIONS: { key: Region; name: string; ranges: string }[] = [
@@ -28,7 +31,12 @@ export interface Coupon {
   updated_at: string;
 }
 export interface Quote {
-  deliveryOptions?: { serviceId: string; quoteToken: string; name: string; modality: "domicile" | "branch"; destination: { name: string; address: string; postalCode: string } | null; customerShippingArs: number }[];
+  standaloneRewards?: { points: number; preparationPoints: number; rewards: { product: string; variety: string | null; points: number }[] };
+  loyalty?: { balance: number; maximum: number; applied: number };
+  pointReward?: Awaited<ReturnType<typeof resolvePointReward>>["reward"];
+  orderGifts?: Awaited<ReturnType<typeof resolveOrderGift>>["gifts"];
+  giftPreview?: ReturnType<typeof previewOrderGifts>;
+  deliveryOptions?: { serviceId: string; quoteToken: string; name: string; modality: "domicile" | "branch"; destination: { name: string; address: string; postalCode: string } | null; customerShippingArs: number; eligibleForFreeShipping?: boolean }[];
   subtotal: number; couponDiscount: number; netProducts: number;
   transferDiscount: number; discount: number; shipping: number | null; total: number | null;
   freeShippingThreshold: number | null; region: Region | null;

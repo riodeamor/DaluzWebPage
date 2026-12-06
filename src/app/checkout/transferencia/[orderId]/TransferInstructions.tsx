@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 
 interface Props {
+  preserveCart?: boolean;
   orderNumber: string;
   amount: string;
   cbu: string;
@@ -22,7 +23,7 @@ export default function TransferInstructions(props: Props) {
   // Se vacia al llegar aca, no al enviar el checkout: si la orden fallara,
   // el cliente se quedaria sin carrito y sin pedido.
   useEffect(() => {
-    clearCart();
+    if (!props.preserveCart) clearCart();
     // clearCart no esta memoizado en el contexto; incluirlo en las deps
     // dispararia el efecto en cada render y vaciaria el carrito en loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps

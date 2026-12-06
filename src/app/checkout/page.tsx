@@ -43,16 +43,29 @@ interface CheckoutForm {
   notes: string;
 }
 
+const EMPTY_CART: ReturnType<typeof useCart>["items"] = [];
+
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, total, clearCart, postalCode, setPostalCode, couponCode, deliveryServiceId, setDeliveryServiceId } = useCart();
+  const cart = useCart();
+  const { clearCart, postalCode, setPostalCode, deliveryServiceId, setDeliveryServiceId } = cart;
+  const [standaloneRewardIds, setStandaloneRewardIds] = useState<string[]>();
+  useEffect(() => {
+    const selected = new URLSearchParams(window.location.search).getAll("canje");
+    setStandaloneRewardIds(selected.length ? selected : undefined);
+  }, []);
+  const standalone = Boolean(standaloneRewardIds?.length);
+  const { items, total, couponCode, orderGiftId, pointRewardId } = standalone
+    ? { items: EMPTY_CART, total: 0, couponCode: "", orderGiftId: "", pointRewardId: "" }
+    : cart;
   const { user } = useAuthContext();
 
   const [loading, setLoading] = useState(false);
   const [preferenceId, setPreferenceId] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<
+  const [selectedPaymentMethod, setPaymentMethod] = useState<
     "mercadopago" | "bank_transfer"
   >("mercadopago");
+  const paymentMethod = standalone ? "bank_transfer" : selectedPaymentMethod;
   const [transferAvailable, setTransferAvailable] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
@@ -69,7 +82,9 @@ export default function CheckoutPage() {
     notes: "",
   });
 
-  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId);
+  const [selectedLoyaltyPoints, setSelectedLoyaltyPoints] = useState(0);
+  const loyaltyPoints = !standalone && paymentMethod === "bank_transfer" && !couponCode ? selectedLoyaltyPoints : 0;
+  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds);
   const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
 
@@ -81,7 +96,7 @@ export default function CheckoutPage() {
   // SDK de MercadoPago agrega un segundo boton en vez de reemplazar el primero.
   useEffect(() => {
     setPreferenceId(null);
-  }, [paymentMethod, items, form.zipCode, couponCode]);
+  }, [paymentMethod, items, form.zipCode, couponCode, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds]);
 
   // Si faltan los datos bancarios, la opcion transferencia no se ofrece:
   // es preferible a mandar al cliente a transferir a ninguna parte.
@@ -125,7 +140,7 @@ export default function CheckoutPage() {
   }, []);
 
   // Redirect if cart is empty
-  if (items.length === 0 && !loading) {
+  if (items.length === 0 && !standalone && !loading) {
     return (
       <div className="checkout-page min-h-screen">
         <div className="container mx-auto px-4 py-8">
@@ -199,7 +214,7 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!validateForm()) return;
+    if (!validateForm() || (standalone && !transferAvailable)) return;
     if (quotePending || quoteError || !quote || quote.total === null) { toast.error(quoteError || "Esperá el cálculo de envío antes de continuar."); return; }
     if (!user) {
       toast.error("Debes iniciar sesión para continuar");
@@ -231,7 +246,7 @@ export default function CheckoutPage() {
         );
       }
 
-      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
+      const signature = JSON.stringify({ items, form, paymentMethod, couponCode, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds, expectedTotal: quote.total, deliveryQuoteToken: selectedDelivery?.quoteToken });
       if (requestRef.current?.signature !== signature) requestRef.current = { signature, id: crypto.randomUUID() };
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -239,7 +254,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: items,
           customerInfo: { ...form, postalCode: form.zipCode },
-          paymentMethod, couponCode, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
+          paymentMethod, couponCode, standaloneRewardIds, pointRewardId: pointRewardId || undefined, orderGiftId: orderGiftId || undefined, loyaltyPoints: loyaltyPoints || undefined, checkoutRequestId: requestRef.current.id, expectedTotal: quote.total,
           deliveryServiceId: selectedDelivery?.serviceId, deliveryQuoteToken: selectedDelivery?.quoteToken,
         }),
       });
@@ -314,7 +329,7 @@ export default function CheckoutPage() {
           <h1
             className="text-3xl font-title font-bold"
           >
-            Finalizar compra
+            {standalone ? "Confirmar pedido de canjes" : "Finalizar compra"}
           </h1>
         </div>
 
@@ -530,7 +545,8 @@ export default function CheckoutPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {transferAvailable && (
+                {standalone && !transferAvailable && <p>La transferencia todavía no está disponible.</p>}
+                {!standalone && transferAvailable && (
                   <p className="text-sm mb-3">
                     Elegí cómo querés pagar:
                   </p>
@@ -539,7 +555,7 @@ export default function CheckoutPage() {
                 {/* Radios reales, ocultos visualmente: el label los activa al
                     hacer click y ademas quedan accesibles por teclado y lector
                     de pantalla sin escribir manejo de foco a mano. */}
-                <label
+                {!standalone && <label
                   className="flex items-start gap-3 p-4 checkout-payment border cursor-pointer transition-all"
                 >
                   <input
@@ -578,7 +594,7 @@ export default function CheckoutPage() {
                       pedido queda confirmado al instante.
                     </span>
                   </span>
-                </label>
+                </label>}
 
                 {transferAvailable && (
                   <label
@@ -614,7 +630,7 @@ export default function CheckoutPage() {
                         >
                           Transferencia bancaria
                         </span>
-                        <span
+                        {!standalone && <span
                           className="text-xs px-2 py-0.5 font-semibold"
                           style={{
                             backgroundColor: "#AE0000",
@@ -623,7 +639,7 @@ export default function CheckoutPage() {
                           }}
                         >
                           CON DESCUENTO
-                        </span>
+                        </span>}
                       </span>
                       <span
                         className="block text-sm mt-1"
@@ -732,7 +748,31 @@ export default function CheckoutPage() {
                   );
                 })()}
 
-                <CommerceControls quote={quote} error={quoteError} pending={quotePending} />
+                {quote?.standaloneRewards && <div className="space-y-2">
+                  <ul>{quote.standaloneRewards.rewards.map((reward, index) => <li key={index}>
+                    {reward.product}{reward.variety ? ` · ${reward.variety}` : ""} · {reward.points.toLocaleString("es-AR")} puntos
+                  </li>)}</ul>
+                  <p>Preparación del pedido · {quote.standaloneRewards.preparationPoints} puntos</p>
+                  <strong>Total · {quote.standaloneRewards.points.toLocaleString("es-AR")} puntos + envío</strong>
+                </div>}
+                <CommerceControls quote={quote} error={quoteError} pending={quotePending} standalone={standalone} />
+                {quote?.loyalty && quote.loyalty.maximum > 0 && (
+                  <label className="block space-y-2">
+                    <span className="block">Usá tus puntos por transferencia</span>
+                    <select className="rounded border bg-transparent p-2" value={loyaltyPoints}
+                      onChange={event => setSelectedLoyaltyPoints(Number(event.target.value))}>
+                      <option className="text-black" value={0}>Guardar mis puntos</option>
+                      {Array.from({ length: quote.loyalty.maximum / 100 }, (_, index) => (index + 1) * 100).map(points => (
+                        <option className="text-black" key={points} value={points}>
+                          {points} puntos · Ahorrá ${(points * 10).toLocaleString("es-AR")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {!quote?.loyalty && loyaltyPoints > 0 && !quotePending && (
+                  <button type="button" className="underline" onClick={() => setSelectedLoyaltyPoints(0)}>Quitar descuento por puntos</button>
+                )}
 
                 {/* Totals */}
                 <div className="space-y-2">
@@ -822,7 +862,7 @@ export default function CheckoutPage() {
             {/* Submit Button */}
             <Button
               onClick={handleSubmit}
-              disabled={loading || !!preferenceId}
+              disabled={loading || !!preferenceId || (standalone && !transferAvailable)}
               className="commerce-primary w-full font-semibold h-12 transition-all hover:opacity-90"
             >
               {loading ? (

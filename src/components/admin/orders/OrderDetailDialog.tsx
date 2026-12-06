@@ -47,7 +47,7 @@ export default function OrderDetailDialog({
         </DialogHeader>
 
         <div className="space-y-6">
-          <OrderRectifier id={order.id} />
+          {!order.standalone_point_rewards?.length && <OrderRectifier id={order.id} />}
           {open && <DispatchCost key={order.id} orderId={order.id} />}
           {/* Customer Info */}
           <div className="grid grid-cols-2 gap-4">
@@ -90,6 +90,26 @@ export default function OrderDetailDialog({
           {/* Order Items */}
           <div>
             <h4 className="font-semibold text-azul-profundo mb-3">Productos</h4>
+            {order.standalone_point_rewards?.length ? <div className="mb-3 rounded border p-3">
+              <strong>Pedido de canjes · solo se cobra el envío</strong>
+              <ul>{order.standalone_point_rewards.map((reward, index) => <li key={index}>
+                {reward.product}{reward.variety ? ` · ${reward.variety}` : ""} · {reward.points.toLocaleString("es-AR")} puntos
+              </li>)}</ul>
+              <p>Preparación · 200 puntos</p>
+            </div> : null}
+            {order.point_reward && (
+              <p className="mb-3 rounded border p-3">
+                <strong>Canje con puntos</strong> · {order.point_reward.product}
+                {order.point_reward.variety && ` · ${order.point_reward.variety}`}
+                {" · "}{order.point_reward.points.toLocaleString("es-AR")} puntos
+              </p>
+            )}
+            {order.order_gift && (
+              <p className="mb-3 rounded border p-3">
+                <strong>Regalo por monto</strong> · {order.order_gift.product}
+                {order.order_gift.variety && ` · ${order.order_gift.variety}`}
+              </p>
+            )}
             <div className="space-y-2">
               {(order.order_items ?? []).map((item, index) => (
                 <div

@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { items: requestedItems, customerInfo, paymentMethod, couponCode, checkoutRequestId, expectedTotal, deliveryServiceId, deliveryQuoteToken } = parsed.data;
+    const { items: requestedItems, customerInfo, paymentMethod, couponCode, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds, checkoutRequestId, expectedTotal, deliveryServiceId, deliveryQuoteToken } = parsed.data;
     customerInfo.postalCode = customerInfo.postalCode || customerInfo.zipCode;
 
     logger.info("Checkout request received", {
@@ -86,12 +86,13 @@ export async function POST(req: NextRequest) {
     const serviceClient = getServiceClient();
     db = serviceClient;
     const requestId = checkoutRequestId || randomUUID();
-    const fingerprint = createHash("sha256").update(JSON.stringify({ requestedItems, customerInfo, paymentMethod, couponCode, expectedTotal, deliveryServiceId, deliveryQuoteToken })).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify({ requestedItems, customerInfo, paymentMethod, couponCode, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds, expectedTotal, deliveryServiceId, deliveryQuoteToken })).digest("hex");
     const rehearsal = deliveryRehearsalEnabled();
     if (!rehearsal && (usesDeliveryRehearsalDatabase() ||
       (process.env.VERCEL_ENV === "preview" && process.env.DALUZ_PARCEL_DELIVERY === "1"))) {
       return NextResponse.json({ error: "El ensayo requiere la base aislada de Da Luz." }, { status: 503 });
     }
+    if (rehearsal && (loyaltyPoints || orderGiftId || pointRewardId || standaloneRewardIds)) throw new QuoteError("Los regalos y descuentos por puntos no están disponibles en el ensayo de envíos.");
     if (rehearsal) {
       const { coupon, quote, deliveryOptions } = await quoteCart(serviceClient, {
         items: requestedItems, postalCode: customerInfo.postalCode, couponCode, paymentMethod, deliveryServiceId,
@@ -113,8 +114,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ method: "mercadopago", id: existing.mercadopago_preference_id });
     }
     const { items, coupon, quote, deliveryOptions } = await quoteCart(serviceClient, {
-      items: requestedItems, postalCode: customerInfo.postalCode, couponCode, paymentMethod, deliveryServiceId,
-    });
+      items: requestedItems, postalCode: customerInfo.postalCode, couponCode, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds, paymentMethod, deliveryServiceId,
+    }, user.id);
     if (!deliveryOptions && (deliveryServiceId || deliveryQuoteToken)) throw new QuoteError("La opción de entrega ya no está disponible. Volvé a cotizar.");
     const delivery = deliveryOptions ? requireDeliverySelection(deliveryOptions, deliveryServiceId, deliveryQuoteToken) : null;
     if (quote.total === null || quote.shipping === null) throw new QuoteError("Ingresá el código postal para calcular el envío.");
@@ -128,6 +129,22 @@ export async function POST(req: NextRequest) {
       if (!coupon) return;
       const { error } = await serviceClient.rpc("reserve_order_coupon", { p_order_id: orderId, p_coupon_id: coupon.id, p_updated_at: coupon.updated_at });
       if (error) throw new QuoteError("El cupón cambió o agotó sus usos. Volvé a aplicarlo.");
+    };
+    const reserveGift = async (orderId: string) => {
+      if (!orderGiftId) return;
+      const { data: reserved, error } = await serviceClient.rpc("reserve_order_gift", {
+        p_order_id: orderId, p_option_id: orderGiftId,
+      });
+      if (error) throw error;
+      if (!reserved) throw new QuoteError("El regalo se agotó o cambió el nivel de tu pedido. Volvé a elegir.");
+    };
+    const reservePointReward = async (orderId: string) => {
+      if (!pointRewardId) return;
+      const { data: reserved, error } = await serviceClient.rpc("reserve_point_reward", {
+        p_order_id: orderId, p_user_id: user.id, p_option_id: pointRewardId,
+      });
+      if (error) throw error;
+      if (!reserved) throw new QuoteError("El cupo del producto o tu saldo cambió. Revisá el canje.");
     };
     const ready = async (orderId: string) => {
       const { error } = await serviceClient.from("orders").update({ checkout_ready: true }).eq("id", orderId);
@@ -156,8 +173,25 @@ export async function POST(req: NextRequest) {
         metadata,
       );
       createdOrderId = order.id;
-      await checkoutService.createOrderItems(order.id, items);
+      if (standaloneRewardIds) {
+        const { data: reserved, error } = await serviceClient.rpc("reserve_standalone_rewards", {
+          p_order_id: order.id, p_user_id: user.id, p_option_ids: standaloneRewardIds,
+        });
+        if (error) throw error;
+        if (!reserved) throw new QuoteError("Cambió el saldo o el stock. Revisá los canjes antes de continuar.");
+      } else {
+        await checkoutService.createOrderItems(order.id, items);
+      }
       await reserveCoupon(order.id);
+      if (loyaltyPoints) {
+        const { data: reserved, error } = await serviceClient.rpc("reserve_loyalty_discount", {
+          p_order_id: order.id, p_user_id: user.id, p_points: loyaltyPoints,
+        });
+        if (error) throw error;
+        if (!reserved) throw new QuoteError("Ya no tenés puntos suficientes. Volvé a cotizar el pedido.");
+      }
+      await reservePointReward(order.id);
+      await reserveGift(order.id);
       await ready(order.id);
 
       // Un fallo de mail no puede romper la compra: la pantalla de
@@ -189,6 +223,8 @@ export async function POST(req: NextRequest) {
     createdOrderId = order.id;
     await checkoutService.createOrderItems(order.id, items);
     await reserveCoupon(order.id);
+    await reservePointReward(order.id);
+    await reserveGift(order.id);
 
     let preferenceCreated = false;
     try {

@@ -45,6 +45,7 @@ interface Review {
   rating: number;
   title?: string;
   comment?: string;
+  photo_url?: string;
   is_verified_purchase: boolean;
   created_at: string;
   updated_at: string;

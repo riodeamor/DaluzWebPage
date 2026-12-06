@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceRoleClient } from '@/utils/supabase/server';
+import { createClient, createServiceRoleClient } from '@/utils/supabase/server';
 
 interface Params {
   id: string;
@@ -102,8 +102,16 @@ export async function GET(
       ? avgRating.reduce((sum, review) => sum + review.rating, 0) / avgRating.length
       : 0;
 
+    const reviewIds = (reviews ?? []).map(review => review.id);
+    const photos = reviewIds.length && process.env.DALUZ_LOYALTY_REVIEW_PHOTO_POINTS
+      ? (await supabase.from("loyalty_media_submissions").select("id,review_id")
+          .eq("mission", "review_photo").eq("status", "approved").in("review_id", reviewIds)).data
+      : null;
+    const photoByReview = new Map((photos ?? []).map(photo => [photo.review_id, photo.id]));
     return NextResponse.json({
-      reviews: reviews || [],
+      reviews: (reviews ?? []).map(review => ({
+        ...review, ...(photoByReview.has(review.id) ? { photo_url: `/api/loyalty/review-photo/${photoByReview.get(review.id)}` } : {}),
+      })),
       pagination: {
         page,
         limit,
@@ -139,16 +147,19 @@ export async function POST(
   { params }: { params: Params }
 ) {
   try {
+    const { data: { user } } = await (await createClient()).auth.getUser();
+    if (!user) return NextResponse.json({ error: "Iniciá sesión para gestionar tu reseña." }, { status: 401 });
     const supabase = createServiceRoleClient();
     const { id } = params;
     const body = await request.json();
     
-    const { rating, title, comment, user_id } = body;
+    const { rating, title, comment } = body;
+    const user_id = user.id;
 
     // Validate required fields
-    if (!rating || !user_id) {
+    if (!rating) {
       return NextResponse.json(
-        { error: 'Rating and user_id are required' },
+        { error: 'Rating is required' },
         { status: 400 }
       );
     }

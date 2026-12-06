@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { mediaMissionPoints } from '@/lib/commerce/loyalty-media';
 import { cookies } from 'next/headers';
 
 // Force dynamic rendering for this route
@@ -56,8 +57,14 @@ export async function GET(req: NextRequest) {
       }, { status: 500 });
     }
 
+    const reviewPhotoPoints = mediaMissionPoints("review_photo");
+    const storyPoints = mediaMissionPoints("product_story");
+    const { data: media } = reviewPhotoPoints || storyPoints
+      ? await supabase.from("loyalty_media_submissions").select("product_id,mission,status")
+      : { data: [] };
     return NextResponse.json({
       success: true,
+      mediaMissions: { reviewPhotoPoints, storyPoints, submissions: media ?? [] },
       orders: orders || []
     });
 

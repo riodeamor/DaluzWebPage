@@ -71,6 +71,7 @@ export interface Order {
   email?: string
   customer_name: string
   items?: OrderItem[]
+  standalone_point_rewards?: { product: string; variety: string | null }[] | null
   order_items?: Array<{
     product_name?: string
     name?: string
@@ -145,7 +146,9 @@ export class EmailNotificationService {
         minute: '2-digit'
       });
 
-      const rawItems = (order.order_items ?? order.items ?? []) as Array<{
+      const rawItems = (order.standalone_point_rewards?.map(reward => ({
+        product_name: reward.product, variant_title: reward.variety ?? undefined, quantity: 1, price: 0,
+      })) ?? order.order_items ?? order.items ?? []) as Array<{
         name?: string;
         product_name?: string;
         quantity: number;
@@ -266,7 +269,9 @@ export class EmailNotificationService {
 
       const customerName = resolveCustomerName(order);
 
-      const rawItems = (order.order_items ?? order.items ?? []) as Array<{
+      const rawItems = (order.standalone_point_rewards?.map(reward => ({
+        product_name: reward.product, variant_title: reward.variety ?? undefined, quantity: 1, price: 0,
+      })) ?? order.order_items ?? order.items ?? []) as Array<{
         name?: string; product_name?: string; quantity: number;
         price?: number; unit_price?: number; variant_title?: string;
         product_image?: string | null;

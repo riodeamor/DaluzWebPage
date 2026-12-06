@@ -1,5 +1,6 @@
 "use client";
 
+import MediaMission from "./MediaMission";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@/contexts/AuthContext";
@@ -31,7 +32,9 @@ interface Order {
   currency: string;
   mercadopago_payment_id?: string;
   payment_method?: string;
+  standalone_point_rewards?: { product: string; variety: string | null; points: number }[];
   order_items: Array<{
+    product_id?: string;
     product_name: string;
     quantity: number;
     unit_price: number;
@@ -43,6 +46,10 @@ export default function OrdersPage() {
   const { user } = useAuthContext();
   const router = useRouter();
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
+  const [media, setMedia] = useState<{
+    reviewPhotoPoints: number; storyPoints: number;
+    submissions: { product_id: string; mission: string; status: "pending" | "approved" | "rejected" }[];
+  } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +71,7 @@ export default function OrdersPage() {
       
       const data = await response.json();
       setOrders(data.orders || []);
+      setMedia(data.mediaMissions ?? null);
     } catch (err) {
       console.error('Error fetching orders:', err);
       setError('No se pudieron cargar tus pedidos');
@@ -263,6 +271,12 @@ export default function OrdersPage() {
                 {/* Order Items */}
                 <div className="space-y-2">
                   <h4 className="font-semibold text-azul-profundo">Productos:</h4>
+                  {order.standalone_point_rewards?.length ? <ul className="rounded-lg border p-3">
+                    {order.standalone_point_rewards.map((reward, index) => <li key={index}>
+                      {reward.product}{reward.variety ? ` · ${reward.variety}` : ""} · {reward.points.toLocaleString("es-AR")} puntos
+                    </li>)}
+                    <li>Preparación · 200 puntos</li>
+                  </ul> : null}
                   {order.order_items.map((item, index) => (
                     <div 
                       key={index} 
@@ -279,6 +293,16 @@ export default function OrdersPage() {
                           <p className="text-xs text-[#16345F]">Variante: {item.variant_title}</p>
                         )}
                         <p className="text-sm text-[#16345F]">Cantidad: {item.quantity}</p>
+                        {media && order.status === "delivered" && order.payment_status === "paid" && item.product_id && (
+                          <div className="mt-2 space-y-1 text-sm">
+                            {media.reviewPhotoPoints > 0 && <MediaMission orderId={order.id} productId={item.product_id}
+                              mission="review_photo" points={media.reviewPhotoPoints}
+                              status={media.submissions.find(entry => entry.product_id === item.product_id && entry.mission === "review_photo")?.status} />}
+                            {media.storyPoints > 0 && <MediaMission orderId={order.id} productId={item.product_id}
+                              mission="product_story" points={media.storyPoints}
+                              status={media.submissions.find(entry => entry.product_id === item.product_id && entry.mission === "product_story")?.status} />}
+                          </div>
+                        )}
                       </div>
                       <p className="font-semibold text-azul-profundo">
                         {formatPrice(item.unit_price)}

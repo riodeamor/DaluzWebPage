@@ -9,6 +9,7 @@ const protectedRoutes = [
   "/perfil",
   "/mis-tesoros",
   "/mis-pedidos",
+  "/mis-puntos",
   "/mi-membresia",
   "/mis-favoritos",
   "/checkout",

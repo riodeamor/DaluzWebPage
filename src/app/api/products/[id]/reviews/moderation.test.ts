@@ -3,7 +3,10 @@ import { expect, it, vi } from "vitest";
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({ client: vi.fn() }));
-vi.mock("@/utils/supabase/server", () => ({ createServiceRoleClient: mocks.client }));
+vi.mock("@/utils/supabase/server", () => ({
+  createServiceRoleClient: mocks.client,
+  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "verified-shopper" } } }) } }),
+}));
 
 it("ignores client approval and creates every new review pending moderation", async () => {
   const query = {
@@ -16,5 +19,5 @@ it("ignores client approval and creates every new review pending moderation", as
     method: "POST", body: JSON.stringify({ rating: 5, user_id: "client", comment: "Muy bueno", is_approved: true }),
   }), { params: { id: "product" } });
   expect(response.status).toBe(201);
-  expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ is_approved: false, product_id: "product" }));
+  expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ is_approved: false, product_id: "product", user_id: "verified-shopper" }));
 });

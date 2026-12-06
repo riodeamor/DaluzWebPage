@@ -4,12 +4,24 @@ import { useCart } from "@/contexts/CartContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { purchasePoints, remainingForThreshold } from "@/lib/commerce/loyalty";
+import { useAuthContext } from "@/contexts/AuthContext";
 import type { Quote } from "@/lib/commerce/pricing";
-export default function CommerceControls({ quote, error, pending, includePostal = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean }) {
-  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId } = useCart();
+export default function CommerceControls({ quote, error, pending, includePostal = false, standalone = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean; standalone?: boolean }) {
+  const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, setOrderGiftId, pointRewardId, setPointRewardId } = useCart();
+  const { user } = useAuthContext();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
   const [draft, setDraft] = useState(couponCode);
   const money = (value: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(value);
+  const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
+  const eligibleForFreeShipping = quote && (
+    quote.deliveryOptions ? selectedDelivery?.eligibleForFreeShipping : quote.shipping !== null
+  );
+  const threshold = quote?.freeShippingThreshold;
+  const missingForFreeShipping = quote && eligibleForFreeShipping && threshold != null
+    ? remainingForThreshold(quote.netProducts, threshold)
+    : 0;
+  const estimatedPoints = quote ? purchasePoints(quote.netProducts, quote.transferDiscount) : 0;
   const couponControls = <div className="space-y-2">
     <Label className="block" htmlFor={includePostal ? "cart-coupon" : "checkout-coupon"}>Cupón de descuento</Label>
     <Input id={includePostal ? "cart-coupon" : "checkout-coupon"} placeholder="Ingresá tu cupón" maxLength={40} value={draft} onChange={e => setDraft(e.target.value)} />
@@ -32,7 +44,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       </div>
       <a className="inline-block underline" href="https://www.correoargentino.com.ar/formularios/cpa" target="_blank" rel="noopener noreferrer">No sé mi código postal</a>
     </form>}
-    {includePostal ? <details className="commerce-controls__coupon" open={couponCode ? true : undefined}>
+    {standalone ? null : includePostal ? <details className="commerce-controls__coupon" open={couponCode ? true : undefined}>
       <summary>¿Tenés un cupón de descuento?</summary>
       <div className="pt-3">{couponControls}</div>
     </details> : couponControls}
@@ -48,11 +60,69 @@ export default function CommerceControls({ quote, error, pending, includePostal 
         </span>
       </label>)}
     </fieldset> : null}
+    {!standalone && pointRewardId && !pending && (
+      <section className="space-y-2" aria-label="Canje por puntos">
+        {quote?.pointReward && <p><strong>Canje con puntos</strong> · {quote.pointReward.product}
+          {quote.pointReward.variety && ` · ${quote.pointReward.variety}`} · {quote.pointReward.points.toLocaleString("es-AR")} puntos</p>}
+        <button type="button" className="underline" onClick={() => setPointRewardId("")}>Quitar producto canjeado</button>
+      </section>
+    )}
+    {!pending && !error && quote?.orderGifts && (
+      <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Regalo por monto">
+        {quote.orderGifts.next !== null && (
+          <p>Sumá {money(quote.orderGifts.missing)} en productos para elegir {quote.orderGifts.next === 88_000 ? "un regalo especial" : "un detalle"}.</p>
+        )}
+        {quote.orderGifts.options.length > 0 && (
+          <>
+            <strong>{quote.orderGifts.selectedId ? "Tu regalo está seleccionado" : "Ya podés elegir tu regalo"}</strong>
+            <ul className="flex snap-x gap-2 overflow-x-auto pb-2">
+              {quote.orderGifts.options.map(option => (
+                <li key={option.id} className="min-w-32 shrink-0 snap-start">
+                  <button type="button" aria-pressed={orderGiftId === option.id}
+                    className="rounded border border-[#fff2e9]/40 px-3 py-2 text-left aria-pressed:bg-[#fff2e9] aria-pressed:text-[#4a0d10]"
+                    onClick={() => setOrderGiftId(option.id)}>
+                    {option.product}{option.variety && <span className="block">{option.variety}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    )}
+    {!standalone && orderGiftId && !pending && (
+      <button type="button" onClick={() => setOrderGiftId("")} className="underline">Quitar regalo</button>
+    )}
+    {includePostal && !pending && !error && !quote?.orderGifts && quote?.giftPreview && (
+      <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Vista previa de regalos">
+        <strong>Regalos por monto · vista previa</strong>
+        {quote.giftPreview.reached !== null && (
+          <p>Alcanzaste el {quote.giftPreview.reached === 88_000 ? "nivel de regalo especial" : "nivel de detalle"}.</p>
+        )}
+        {quote.giftPreview.next !== null && (
+          <p>Sumá {money(quote.giftPreview.missing)} en productos para llegar al {quote.giftPreview.next === 88_000 ? "regalo especial" : "primer regalo"}.</p>
+        )}
+        <ul className="flex snap-x gap-2 overflow-x-auto pb-2" aria-label="Opciones de regalo de ejemplo">
+          {quote.giftPreview.options.map((option, index) => (
+            <li key={index} className="min-w-32 shrink-0 snap-start rounded border border-[#fff2e9]/25 p-2">
+              <strong>{option.product}</strong>
+              {option.variety && <span className="block">{option.variety}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <div aria-live="polite">
       {pending && <p>Calculando…</p>}{error && <p role="alert">{error}</p>}
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
+      {!!quote?.loyalty?.applied && <p>Descuento por puntos: −{money(quote.loyalty.applied * 10)}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
-      {quote?.freeShippingThreshold !== null && quote?.freeShippingThreshold !== undefined && <p>Envío gratis con subtotal de productos después del cupón desde {money(quote.freeShippingThreshold)}.</p>}
+      {!pending && !error && missingForFreeShipping > 0 && quote?.shipping !== 0 && (
+        <p>Te faltan <strong>{money(missingForFreeShipping)}</strong> en productos para el envío gratis con esta opción.</p>
+      )}
+      {!pending && !error && user && estimatedPoints > 0 && (
+        <p>Con este subtotal sumarías <strong>{estimatedPoints} {estimatedPoints === 1 ? "punto" : "puntos"}</strong> al completar tu compra.</p>
+      )}
       {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
       {quote?.shipping === 0 && <p className="font-semibold">¡Tenés envío gratis!</p>}
       {quote && quote.shipping === null && <p>{quote.deliveryOptions
