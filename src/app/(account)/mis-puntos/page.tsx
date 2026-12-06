@@ -19,7 +19,8 @@ export default async function MisPuntosPage() {
   ]);
   const points = error ? null : Number(data ?? 0);
   const nextPreview = points === null ? undefined : PRODUCT_REWARD_LEVELS.find(level => level > points);
-  const rewards = process.env.DALUZ_POINT_REWARDS === "1"
+  const rewardsEnabled = process.env.DALUZ_POINT_REWARDS === "1";
+  const rewards = rewardsEnabled
     ? await availablePointRewards(createServiceRoleClient())
     : [];
   const format = new Intl.NumberFormat("es-AR");
@@ -50,6 +51,7 @@ export default async function MisPuntosPage() {
           })}
         </ul>
       </section>}
+      {rewardsEnabled && <>
       <h2 className="text-xl">Canjes por puntos</h2>
       {rewards.length > 0 && points !== null
         ? <PointRewardPicker options={rewards.sort((a, b) => a.points_cost - b.points_cost).map(
@@ -66,11 +68,14 @@ export default async function MisPuntosPage() {
           </li>
         ))}
       </ul>
-      <h2 className="text-xl">Regalos por monto en preparación</h2>
+      </>}
+      {process.env.DALUZ_ORDER_GIFTS === "1" && <>
+      <h2 className="text-xl">Regalos por monto</h2>
       <p>
         Un detalle desde ${format.format(ORDER_GIFT_THRESHOLDS[0])} o un regalo especial desde ${format.format(ORDER_GIFT_THRESHOLDS[1])}.
         Se toma el subtotal de productos después del cupón y antes de la transferencia.
       </p>
+      </>}
     </section>
   );
 }
