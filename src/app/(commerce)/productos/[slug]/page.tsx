@@ -898,7 +898,7 @@ export default function ProductDetailPage() {
                     {product.categories.name}
                   </Badge>
                 )}
-                {product.certifications.includes("organic") && (
+                {product.certifications?.includes("organic") && (
                   <Badge
                     variant="secondary"
                     className="bg-verde-suave/20 text-verde-suave border-verde-suave/30"
