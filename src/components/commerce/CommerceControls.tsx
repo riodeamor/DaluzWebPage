@@ -62,6 +62,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
     </fieldset> : null}
     {!standalone && pointRewardId && !pending && (
       <section className="space-y-2" aria-label="Canje por puntos">
+        {quote?.pointReward?.imageUrl && <img src={quote.pointReward.imageUrl} alt="" className="size-16 rounded-md object-cover" />}
         {quote?.pointReward && <p><strong>Canje con puntos</strong> · {quote.pointReward.product}
           {quote.pointReward.variety && ` · ${quote.pointReward.variety}`} · {quote.pointReward.points.toLocaleString("es-AR")} puntos</p>}
         <button type="button" className="underline" onClick={() => setPointRewardId("")}>Quitar producto canjeado</button>
@@ -81,6 +82,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
                   <button type="button" aria-pressed={orderGiftId === option.id}
                     className="rounded border border-[#fff2e9]/40 px-3 py-2 text-left aria-pressed:bg-[#fff2e9] aria-pressed:text-[#4a0d10]"
                     onClick={() => setOrderGiftId(option.id)}>
+                    {option.imageUrl && <img src={option.imageUrl} alt="" loading="lazy" className="mb-1 size-16 rounded-md object-cover" />}
                     {option.product}{option.variety && <span className="block">{option.variety}</span>}
                   </button>
                 </li>

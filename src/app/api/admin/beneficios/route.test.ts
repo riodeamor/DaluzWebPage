@@ -64,3 +64,26 @@ it("counts reserved units and edits or toggles an option without deleting it", a
     expect(mock.update).toHaveBeenLastCalledWith({ is_active });
   }
 });
+
+it("rejects image links outside the store before persisting them", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fixture.supabase.co");
+  try {
+    expect((await POST(request({ ...gift, image_url: "https://example.test/photo.webp" }))).status).toBe(400);
+    expect(mock.insert).not.toHaveBeenCalled();
+    const image_url = `https://fixture.supabase.co/storage/v1/object/public/product-images/benefits/${id}.webp`;
+    expect((await POST(request({ ...gift, image_url }))).status).toBe(201);
+    expect(mock.insert).toHaveBeenCalledWith(expect.objectContaining({ image_url }));
+    expect((await PATCH(request({ id, ...gift, image_url: null }))).status).toBe(200);
+    expect(mock.update).toHaveBeenCalledWith(expect.objectContaining({ image_url: null }));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("rejects files labeled WebP whose content is not WebP", async () => {
+  const form = new FormData();
+  form.append("file", new Blob(["not an image"], { type: "image/webp" }), "foto.webp");
+  const response = await POST(new Request("https://example.test/api/admin/beneficios", { method: "POST", body: form }));
+  expect(response.status).toBe(400);
+  expect(mock.service).not.toHaveBeenCalled();
+});
