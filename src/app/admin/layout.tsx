@@ -56,6 +56,7 @@ const createNavigationGroups = (ordersCount?: number) => [
       { href: "/admin/orders", label: "Pedidos", icon: ShoppingCart, description: "Gestión de pedidos", badge: ordersCount !== undefined ? ordersCount.toString() : undefined },
       { href: "/admin/products", label: "Productos", icon: Package, description: "Catálogo e inventario" },
       { href: "/admin/cupones", label: "Cupones", icon: Tag, description: "Descuentos y campañas" },
+      { href: "/admin/beneficios", label: "Regalos y canjes", icon: Tag, description: "Opciones y stock de beneficios" },
       { href: "/admin/taxonomia", label: "Taxonomía", icon: Tag, description: "Categorías anatómicas y necesidades" },
       { href: "/admin/contrataciones", label: "Contrataciones", icon: Users, description: "Tu Sendero" },
       { href: "/admin/categories", label: "Categorías", icon: Tag, description: "Gestión de categorías" },
