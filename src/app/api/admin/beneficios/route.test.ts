@@ -1,0 +1,66 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+const mock = vi.hoisted(() => ({ admin: true, service: vi.fn(), from: vi.fn(), insert: vi.fn(), update: vi.fn() }));
+vi.mock("@/lib/auth/helpers", () => ({
+  requireAdmin: async () => mock.admin ? { ok: true } : { ok: false, response: new Response(null, { status: 403 }) },
+  getServiceClient: mock.service,
+}));
+
+import { GET, PATCH, POST } from "./route";
+
+const id = "00000000-0000-0000-0000-000000000001";
+const gift = { kind: "gift", level: 45000, product_name: "Muestra", variety: null,
+  units: 8, weight_g: 50, length_cm: 5, width_cm: 5, height_cm: 3 };
+const reward = { ...gift, kind: "reward", level: 1100 };
+const request = (data: object) => new Request("https://example.test/api/admin/beneficios", {
+  method: "POST", body: JSON.stringify(data),
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mock.admin = true;
+  mock.service.mockReturnValue({ from: mock.from });
+  mock.from.mockImplementation((table: string) => {
+    const result = table === "orders" ? { count: 3 } : { data: [{ id, threshold: 45000, units: 8 }] };
+    const query = {
+      select: () => query, order: () => query, eq: () => query, is: () => query, or: () => query,
+      then: (resolve: (value: unknown) => unknown) => resolve(result),
+      maybeSingle: async () => ({ data: { id }, error: null }),
+      insert: (value: unknown) => { mock.insert(value); return query; },
+      update: (value: unknown) => { mock.update(value); return query; },
+    };
+    return query;
+  });
+});
+
+it("checks admin access before using the service role for every action", async () => {
+  mock.admin = false;
+  expect((await GET()).status).toBe(403);
+  expect((await POST(request(gift))).status).toBe(403);
+  expect((await PATCH(request({ id, is_active: true }))).status).toBe(403);
+  expect(mock.service).not.toHaveBeenCalled();
+});
+
+it.each([gift, reward])("creates a draft even if activation was requested", async fields => {
+  expect((await POST(request({ ...fields, is_active: true }))).status).toBe(201);
+  expect(mock.insert).toHaveBeenCalledWith(expect.objectContaining({
+    is_active: false, threshold: fields.kind === "gift" ? 45000 : null,
+    points_cost: fields.kind === "reward" ? 1100 : null,
+  }));
+});
+
+it.each([{ level: 65 }, { units: -1 }, { width_cm: 0 }, { weight_g: 0 }])("rejects invalid option details", async invalid => {
+  expect((await POST(request({ ...gift, ...invalid }))).status).toBe(400);
+  expect(mock.insert).not.toHaveBeenCalled();
+});
+
+it("counts reserved units and edits or toggles an option without deleting it", async () => {
+  const response = await GET();
+  expect(await response.json()).toEqual({ items: [{ id, threshold: 45000, units: 8, available: 5 }] });
+  expect((await PATCH(request({ id, ...gift, units: 10 }))).status).toBe(200);
+  expect(mock.update).toHaveBeenLastCalledWith(expect.objectContaining({ units: 10 }));
+  for (const is_active of [false, true]) {
+    expect((await PATCH(request({ id, is_active }))).status).toBe(200);
+    expect(mock.update).toHaveBeenLastCalledWith({ is_active });
+  }
+});
