@@ -3,7 +3,7 @@ import { orderGiftProgress, type OrderGiftThreshold } from "./loyalty";
 import { QuoteError } from "./pricing";
 
 type RewardShipment = {
-  id: string; product_name: string; variety: string | null;
+  id: string; product_name: string; variety: string | null; image_url?: string | null;
   length_cm: number; width_cm: number; height_cm: number; weight_g: number;
 };
 
@@ -36,7 +36,7 @@ export async function resolvePointReward(db: SupabaseClient, id: string | undefi
     throw new QuoteError("El producto canjeable se agotó o tu saldo cambió. Revisá tu elección.");
   }
   return {
-    reward: { id: row.id, product: row.product_name, variety: row.variety, points: row.points_cost },
+    reward: { id: row.id, product: row.product_name, variety: row.variety, imageUrl: row.image_url ?? null, points: row.points_cost },
     ...rewardShipment(row),
   };
 }
@@ -53,7 +53,7 @@ export async function resolveOrderGift(db: SupabaseClient, netProducts: number, 
 
   return {
     gifts: rows.length ? {
-      ...progress, options: options.map(row => ({ id: row.id, product: row.product_name, variety: row.variety })),
+      ...progress, options: options.map(row => ({ id: row.id, product: row.product_name, variety: row.variety, imageUrl: row.image_url ?? null })),
       selectedId: selected?.id ?? null,
     } : null,
     ...rewardShipment(selected),

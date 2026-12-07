@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 
-type RewardOption = { id: string; product_name: string; variety: string | null; points_cost: number };
+type RewardOption = { id: string; product_name: string; variety: string | null; points_cost: number; image_url?: string | null };
 
 export default function PointRewardPicker({ options, balance, standaloneEnabled }: { options: RewardOption[]; balance: number; standaloneEnabled: boolean }) {
   const { pointRewardId, setPointRewardId, itemCount, setCartOpen } = useCart();
@@ -18,6 +18,7 @@ export default function PointRewardPicker({ options, balance, standaloneEnabled 
         const selected = pointRewardId === option.id;
         const missing = Math.max(0, option.points_cost - balance);
         return <li key={option.id} className="min-w-48 shrink-0 snap-start space-y-2 rounded-lg border border-[#7d1d2b]/30 p-4">
+          {option.image_url && <img src={option.image_url} alt="" loading="lazy" className="size-24 rounded-md object-cover" />}
           <strong>{option.product_name}</strong>
           {option.variety && <span className="block">{option.variety}</span>}
           <span className="block">{format.format(option.points_cost)} puntos</span>
