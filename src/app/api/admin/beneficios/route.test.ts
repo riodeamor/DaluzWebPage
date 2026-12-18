@@ -36,7 +36,7 @@ beforeEach(() => {
 
 it("checks admin access before using the service role for every action", async () => {
   mock.admin = false;
-  expect((await GET()).status).toBe(403);
+  expect((await GET(new Request("https://example.test/api/admin/beneficios"))).status).toBe(403);
   expect((await POST(request(gift))).status).toBe(403);
   expect((await PATCH(request({ id, is_active: true }))).status).toBe(403);
   expect(mock.service).not.toHaveBeenCalled();
@@ -56,7 +56,7 @@ it.each([{ level: 65 }, { units: -1 }, { width_cm: 0 }, { weight_g: 0 }])("rejec
 });
 
 it("counts reserved units and edits or toggles an option without deleting it", async () => {
-  const response = await GET();
+  const response = await GET(new Request("https://example.test/api/admin/beneficios"));
   expect(await response.json()).toEqual({ items: [{ id, threshold: 45000, units: 8, available: 5 }] });
   expect((await PATCH(request({ id, ...gift, units: 10 }))).status).toBe(200);
   expect(mock.update).toHaveBeenLastCalledWith(expect.objectContaining({ units: 10 }));
