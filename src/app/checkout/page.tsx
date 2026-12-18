@@ -84,7 +84,7 @@ export default function CheckoutPage() {
 
   const [selectedLoyaltyPoints, setSelectedLoyaltyPoints] = useState(0);
   const loyaltyPoints = !standalone && paymentMethod === "bank_transfer" && !couponCode ? selectedLoyaltyPoints : 0;
-  const { quote, error: quoteError, pending: quotePending } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds);
+  const { quote, error: quoteError, pending: quotePending, shippingToCoordinate } = useCommerceQuote(items, form.zipCode, couponCode, paymentMethod, deliveryServiceId, loyaltyPoints, orderGiftId, pointRewardId, standaloneRewardIds);
   const selectedDelivery = quote?.deliveryOptions?.find(option => option.serviceId === deliveryServiceId);
   const requestRef = useRef<{ signature: string; id: string } | null>(null);
 
@@ -757,7 +757,7 @@ export default function CheckoutPage() {
                   <p>Preparación del pedido · {quote.standaloneRewards.preparationPoints} puntos</p>
                   <strong>Total · {quote.standaloneRewards.points.toLocaleString("es-AR")} puntos + envío</strong>
                 </div>}
-                <CommerceControls quote={quote} error={quoteError} pending={quotePending} standalone={standalone} />
+                <CommerceControls quote={quote} error={quoteError} pending={quotePending} shippingToCoordinate={shippingToCoordinate} standalone={standalone} />
                 {quote?.loyalty && quote.loyalty.maximum > 0 && (
                   <label className="block space-y-2">
                     <span className="block">Usá tus puntos por transferencia</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import ShippingCoordinationNotice from "./ShippingCoordinationNotice";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,7 @@ export default function ProductShippingQuote({ item }: {
   const { postalCode } = useCart();
   const [draft, setDraft] = useState<string | null>(null);
   const [submittedPostalCode, setSubmittedPostalCode] = useState("");
-  const { quote, error, pending } = useCommerceQuote(
+  const { quote, error, pending, shippingToCoordinate } = useCommerceQuote(
     submittedPostalCode ? [item] : [], submittedPostalCode, "",
   );
 
@@ -36,14 +37,14 @@ export default function ProductShippingQuote({ item }: {
       </form>
       <div aria-live="polite">
         {pending && <p>Calculando envío…</p>}
-        {error && <p role="alert">{error}</p>}
+        {shippingToCoordinate ? <ShippingCoordinationNotice /> : error && <p role="alert">{error}</p>}
         {quote?.deliveryOptions?.length ? <ul className="space-y-1">
           {quote.deliveryOptions.map(option => <li key={option.serviceId}>
             {option.modality === "domicile" ? "Envío a domicilio" : "Retiro en sucursal"} · {option.name} · {option.customerShippingArs === 0 ? "Gratis" : pesos.format(option.customerShippingArs)}
             {option.destination && <span className="block text-muted-foreground">{option.destination.address} · CP {option.destination.postalCode}</span>}
           </li>)}
         </ul> : null}
-        {quote?.deliveryOptions?.length === 0 && <p>No hay una tarifa disponible para este producto y código postal.</p>}
+
         {quote && !quote.deliveryOptions && quote.shipping !== null &&
           <p>Envío estimado · {quote.shipping === 0 ? "Gratis" : pesos.format(quote.shipping)}</p>}
         {quote && <p className="mt-2 text-muted-foreground">El carrito recalcula el envío para todos los productos y los descuentos aplicados.</p>}

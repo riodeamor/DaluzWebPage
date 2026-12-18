@@ -52,10 +52,14 @@ export default function RegionalShippingManager() {
 
   function rateLabel(zone?: Zone) {
     if (!zone?.is_active) return "Coordinar envío";
-    if (zone.carrier_id && !carriers.some(carrier => carrier.id === zone.carrier_id && carrier.is_active)) {
+    const tariffZone = zone.regional_rate === null && zone.region_key !== "respaldo"
+      ? zones.find(row => row.region_key === "respaldo")
+      : zone;
+    if (!tariffZone?.is_active || tariffZone.regional_rate === null) return "Coordinar envío";
+    if (tariffZone.carrier_id && !carriers.some(carrier => carrier.id === tariffZone.carrier_id && carrier.is_active)) {
       return "Transportista no disponible";
     }
-    return zone.regional_rate === null ? "Sin tarifa base" : pesos.format(zone.regional_rate);
+    return tariffZone === zone ? pesos.format(tariffZone.regional_rate) : pesos.format(tariffZone.regional_rate) + " · Tarifa de respaldo";
   }
 
   async function save(event: FormEvent, zone: Zone) {
@@ -119,9 +123,12 @@ export default function RegionalShippingManager() {
               </div>
               {draft && draft.region_key === region.key && <form className="space-y-3" onSubmit={event => void save(event, draft)}>
                 <Label htmlFor="regional-rate">Precio de envío (ARS)</Label>
-                <Input id="regional-rate" type="number" required={draft.is_active} min="0" max="999999999" step="0.01"
+                <Input id="regional-rate" type="number" required={draft.is_active && draft.region_key === "respaldo"} min="0" max="999999999" step="0.01"
                   value={draft.regional_rate ?? ""} onChange={event => setDraft({ ...draft,
                     regional_rate: event.target.value === "" ? null : Number(event.target.value) })} />
+                {draft.region_key !== "respaldo" && <p className="text-sm text-muted-foreground">
+                  Si dejás el precio vacío y la zona está activa, se usa la tarifa y el transportista de la zona de respaldo.
+                </p>}
                 <Label htmlFor="regional-carrier">Transportista</Label>
                 <select id="regional-carrier" className="block rounded-md border bg-background p-2"
                   value={draft.carrier_id ?? ""} onChange={event => setDraft({ ...draft, carrier_id: event.target.value || null })}>

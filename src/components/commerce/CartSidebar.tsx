@@ -25,7 +25,7 @@ export default function CartSidebar() {
     clearCart,
   } = useCart();
 
-  const { quote, error, pending } = useCommerceQuote(items, postalCode, couponCode, "mercadopago", deliveryServiceId, undefined, orderGiftId, pointRewardId);
+  const { quote, error, pending, shippingToCoordinate } = useCommerceQuote(items, postalCode, couponCode, "mercadopago", deliveryServiceId, undefined, orderGiftId, pointRewardId);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -253,7 +253,7 @@ export default function CartSidebar() {
                 <div
                   className="cart-sidebar__summary space-y-3 p-4 rounded-lg"
                 >
-                  <CommerceControls quote={quote} error={error} pending={pending} includePostal />
+                  <CommerceControls quote={quote} error={error} pending={pending} shippingToCoordinate={shippingToCoordinate} includePostal />
                   <div className="flex justify-between text-sm font-text">
                     <span className="text-[#4A0D10]/70">Subtotal:</span>
                     <span className="text-[#4A0D10] font-medium">{formatPrice(total)}</span>
