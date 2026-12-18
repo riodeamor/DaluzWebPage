@@ -7,7 +7,7 @@ const regionalSchema = z.object({
   regional_rate: z.number().finite().nonnegative().multipleOf(0.01).max(999999999).nullable(),
   carrier_id: z.string().uuid().nullable(),
   is_active: z.boolean().default(true),
-}).refine(zone => !zone.is_active || zone.regional_rate !== null);
+}).refine(zone => zone.region_key !== "respaldo" || !zone.is_active || zone.regional_rate !== null);
 export async function GET() {
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;

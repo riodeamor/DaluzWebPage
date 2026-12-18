@@ -4,7 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { quoteSchema } from "@/lib/commerce/schemas";
 import { quoteCart } from "@/lib/commerce/quote";
 import { previewOrderGifts } from "@/lib/commerce/order-gift-preview";
-import { QuoteError } from "@/lib/commerce/pricing";
+import { QuoteError, ShippingCoordinationError } from "@/lib/commerce/pricing";
 import { CheckoutCatalogError } from "@/lib/payments/checkout-catalog";
 export async function POST(request: Request) {
   try {
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       : null;
     return NextResponse.json({ quote: { ...quote, giftPreview } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof ShippingCoordinationError) return NextResponse.json({ error: error.message, shippingToCoordinate: true }, { status: 409 });
     if (error instanceof QuoteError || error instanceof CheckoutCatalogError) return NextResponse.json({ error: error.message }, { status: 409 });
     console.error("Cart quote failed", error);
     return NextResponse.json({ error: "No pudimos calcular la compra. Intentá nuevamente." }, { status: 503 });

@@ -1,4 +1,5 @@
 "use client";
+import ShippingCoordinationNotice from "./ShippingCoordinationNotice";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { purchasePoints, remainingForThreshold } from "@/lib/commerce/loyalty";
 import { useAuthContext } from "@/contexts/AuthContext";
 import type { Quote } from "@/lib/commerce/pricing";
-export default function CommerceControls({ quote, error, pending, includePostal = false, standalone = false }: { quote: Quote | null; error: string; pending: boolean; includePostal?: boolean; standalone?: boolean }) {
+export default function CommerceControls({ quote, error, pending, shippingToCoordinate = false, includePostal = false, standalone = false }: { quote: Quote | null; error: string; pending: boolean; shippingToCoordinate?: boolean; includePostal?: boolean; standalone?: boolean }) {
   const { postalCode, setPostalCode, couponCode, setCouponCode, deliveryServiceId, setDeliveryServiceId, orderGiftId, setOrderGiftId, pointRewardId, setPointRewardId } = useCart();
   const { user } = useAuthContext();
   const [postalDraft, setPostalDraft] = useState<string | null>(null);
@@ -115,7 +116,7 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       </section>
     )}
     <div aria-live="polite">
-      {pending && <p>Calculando…</p>}{error && <p role="alert">{error}</p>}
+      {pending && <p>Calculando…</p>}{shippingToCoordinate ? <ShippingCoordinationNotice /> : error && <p role="alert">{error}</p>}
       {quote?.coupon && <p>Cupón {quote.coupon.code} aplicado: −{money(quote.couponDiscount)}{!quote.coupon.combinable_con_transferencia && ". Este cupón no permite descuento adicional por transferencia."}</p>}
       {!!quote?.loyalty?.applied && <p>Descuento por puntos: −{money(quote.loyalty.applied * 10)}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
@@ -127,8 +128,8 @@ export default function CommerceControls({ quote, error, pending, includePostal 
       )}
       {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
       {quote?.shipping === 0 && <p className="font-semibold">¡Tenés envío gratis!</p>}
-      {quote && quote.shipping === null && <p>{quote.deliveryOptions
-        ? quote.deliveryOptions.length ? "Elegí una opción para calcular el total." : "No hay una tarifa disponible para este pedido y código postal."
+      {quote && quote.shipping === null && !shippingToCoordinate && <p>{quote.deliveryOptions
+        ? "Elegí una opción para calcular el total."
         : "Ingresá el código postal para conocer el envío y el total final."}</p>}
     </div>
   </div>;

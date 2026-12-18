@@ -2,6 +2,7 @@ import type { resolveOrderGift, resolvePointReward } from "./order-gifts";
 import type { previewOrderGifts } from "./order-gift-preview";
 
 export class QuoteError extends Error {}
+export class ShippingCoordinationError extends QuoteError {}
 export type Region = "cordoba" | "centro" | "nacional" | "patagonia" | "respaldo";
 export const REGIONS: { key: Region; name: string; ranges: string }[] = [
   { key: "cordoba", name: "Córdoba Capital y Sierras", ranges: "5000–5999" },

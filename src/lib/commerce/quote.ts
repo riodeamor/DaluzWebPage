@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ProductsRepository } from "@/lib/repositories/products.repository";
 import { resolveCheckoutItems } from "@/lib/payments/checkout-catalog";
-import { calculateQuote, postalRegion, QuoteError, type Coupon } from "./pricing";
+import { calculateQuote, postalRegion, QuoteError, ShippingCoordinationError, type Coupon } from "./pricing";
 import { readFreeShippingThreshold } from "./free-shipping";
 import { quoteConfiguredDelivery } from "./configured-delivery";
 import { resolveOrderGift, resolvePointReward } from "./order-gifts";
@@ -75,14 +75,25 @@ export async function quoteCart(db: SupabaseClient, input: z.infer<typeof quoteS
   }
   let rate: number | null = null, zoneName: string | null = null, carrierName: string | null = null;
   if (region) {
-    const { data: zone, error } = await db.from("shipping_zones").select("id,name,is_active,regional_rate,carrier_id").eq("region_key", region).single();
-    if (error || !zone?.is_active || zone.regional_rate === null) throw new QuoteError("La tarifa de esta zona no está disponible. Contactanos para coordinar el envío.");
-    rate = Number(zone.regional_rate);
-    if (!Number.isFinite(rate) || rate < 0) throw new QuoteError("La tarifa de envío no es válida.");
+    const findZone = (key: string) => db.from("shipping_zones")
+      .select("id,name,is_active,regional_rate,carrier_id").eq("region_key", key).single();
+    const { data: zone, error } = await findZone(region);
+    const unavailable = "La tarifa de esta zona no está disponible. Contactanos para coordinar el envío.";
+    if (error || !zone?.is_active) throw new ShippingCoordinationError(unavailable);
+
+    let tariffZone = zone;
+    if (zone.regional_rate === null && region !== "respaldo") {
+      const { data: fallback, error: fallbackError } = await findZone("respaldo");
+      if (fallbackError || !fallback?.is_active) throw new ShippingCoordinationError(unavailable);
+      tariffZone = fallback;
+    }
+    if (tariffZone.regional_rate === null) throw new ShippingCoordinationError(unavailable);
+    rate = Number(tariffZone.regional_rate);
+    if (!Number.isFinite(rate) || rate < 0) throw new ShippingCoordinationError("La tarifa de envío no es válida.");
     zoneName = zone.name;
-    if (zone.carrier_id) {
-      const { data: carrier, error: carrierError } = await db.from("shipping_carriers").select("name,is_active").eq("id", zone.carrier_id).single();
-      if (carrierError || !carrier?.is_active) throw new QuoteError("El transportista de esta zona no está disponible.");
+    if (tariffZone.carrier_id) {
+      const { data: carrier, error: carrierError } = await db.from("shipping_carriers").select("name,is_active").eq("id", tariffZone.carrier_id).single();
+      if (carrierError || !carrier?.is_active) throw new ShippingCoordinationError("El transportista de esta zona no está disponible.");
       carrierName = carrier.name;
     }
   }

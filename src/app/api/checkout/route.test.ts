@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   threshold: "5000",
   zone: { id: "zone1", name: "Córdoba", is_active: true, regional_rate: 500 as number | null, carrier_id: null },
+  fallbackRate: null as number | null,
   existingOrder: null as Record<string, unknown> | null,
   dbError: null as Record<string, unknown> | null,
   coupon: null as Record<string, unknown> | null,
@@ -32,14 +33,15 @@ vi.mock("@/lib/auth/helpers", () => {
   const getServiceClient = () => ({
     rpc: mocks.rpc,
     from: (table: string) => {
+      let regionKey: string | undefined;
       const builder = {
-        select: () => builder, eq: () => builder,
+        select: () => builder, eq: (key: string, value: string) => { if (key === "region_key") regionKey = value; return builder; },
         update: (values: { config_value?: string }) => {
           if (table === "system_config" && values.config_value !== undefined) mocks.threshold = values.config_value;
           return builder;
         },
         maybeSingle: async () => ({ data: table === "system_config" ? { config_value: mocks.threshold, category: "ecommerce", value_type: "number", is_sensitive: false } : mocks.existingOrder, error: mocks.dbError }),
-        single: async () => ({ data: table === "coupons" ? mocks.coupon : mocks.zone, error: null }),
+        single: async () => ({ data: table === "coupons" ? mocks.coupon : regionKey === "respaldo" ? { ...mocks.zone, is_active: true, regional_rate: mocks.fallbackRate } : mocks.zone, error: null }),
         then: (resolve: (result: unknown) => unknown) => resolve({ data: null, error: null }),
       };
       return builder;
@@ -106,6 +108,7 @@ function expectNoOrder() {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.threshold = "5000";
+  mocks.fallbackRate = null;
   mocks.zone = { ...mocks.zone, is_active: true, regional_rate: 500 };
   mocks.existingOrder = null; mocks.dbError = null; mocks.coupon = null; mocks.couponAvailable = true; mocks.reserveError = null;
   mocks.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "coupon_available" ? mocks.couponAvailable : null, error: name === "reserve_order_coupon" ? mocks.reserveError : null }));
@@ -138,16 +141,25 @@ describe("POST /api/checkout catalog validation", () => {
       expect(response.status).toBe(409);
       expect((await response.json()).error).toContain("tarifa");
       expectNoOrder();
+      const cartResponse = await quoteCart(new NextRequest("http://localhost/api/cart/quote", {
+        method: "POST",
+        body: JSON.stringify({ items: [item], postalCode: customerInfo.postalCode, paymentMethod: method }),
+      }));
+      expect(cartResponse.status).toBe(409);
+      expect(await cartResponse.json()).toMatchObject({ shippingToCoordinate: true });
     });
 
-    it("uses the same total as the cart when a rate is available", async () => {
+    it.each([{ base: 500, shipping: 500 }, { base: null, shipping: 3800 }])(
+      "uses the same total as the cart with a base or fallback rate", async ({ base, shipping }) => {
+      mocks.zone = { ...mocks.zone, regional_rate: base };
+      mocks.fallbackRate = 3800;
       const quoteResponse = await quoteCart(new NextRequest("http://localhost/api/cart/quote", {
         method: "POST",
         body: JSON.stringify({ items: [item], postalCode: customerInfo.postalCode, paymentMethod: method }),
       }));
       expect(quoteResponse.status).toBe(200);
       const { quote } = await quoteResponse.json();
-      expect(quote).toMatchObject({ shipping: 500, total: method === "bank_transfer" ? 2300 : 2500 });
+      expect(quote).toMatchObject({ shipping, total: shipping + (method === "bank_transfer" ? 1800 : 2000) });
 
       const response = await POST(request(method, [item], { expectedTotal: quote.total }));
 
