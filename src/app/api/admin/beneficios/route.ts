@@ -4,6 +4,8 @@ import { z } from "zod";
 import { getServiceClient, requireAdmin } from "@/lib/auth/helpers";
 import { ORDER_GIFT_THRESHOLDS, PRODUCT_REWARD_LEVELS } from "@/lib/commerce/loyalty";
 
+import { readShippingSpec } from "@/lib/products/shipping-spec";
+
 export const dynamic = "force-dynamic";
 
 function isBenefitImage(url: string) {
@@ -29,18 +31,23 @@ async function uploadPhoto(request: Request) {
   return NextResponse.json({ url: bucket.getPublicUrl(path).data.publicUrl }, { status: 201 });
 }
 
-const option = z.object({
+const commonOption = z.object({
   kind: z.enum(["gift", "reward"]),
   level: z.number().int(),
-  product_name: z.string().trim().min(1).max(120),
   image_url: z.string().url().refine(isBenefitImage).nullable().optional(),
-  variety: z.string().trim().max(120).nullable(),
   units: z.number().int().min(0).max(2147483647),
+});
+const option = z.union([commonOption.extend({
+  catalog_product_id: z.string().uuid(),
+}), commonOption.extend({
+  catalog_product_id: z.undefined().optional(),
+  product_name: z.string().trim().min(1).max(120),
+  variety: z.string().trim().max(120).nullable(),
   weight_g: z.number().int().positive().max(2147483647),
   length_cm: z.number().finite().positive(),
   width_cm: z.number().finite().positive(),
   height_cm: z.number().finite().positive(),
-}).refine(({ kind, level }) =>
+})]).refine(({ kind, level }) =>
   (kind === "gift" ? ORDER_GIFT_THRESHOLDS : PRODUCT_REWARD_LEVELS).some(value => value === level),
   "Elegí un monto o puntaje válido.",
 );
@@ -50,10 +57,40 @@ const fail = () => NextResponse.json({ error: "No pudimos completar la operació
 const invalid = () => NextResponse.json({ error: "Revisá el nombre, nivel, unidades, peso y medidas." }, { status: 400 });
 const missing = () => NextResponse.json({ error: "La opción ya no existe." }, { status: 404 });
 
-export async function GET() {
+const catalogFields = "id,name,slug,dimensions";
+
+function findProduct(db: ReturnType<typeof getServiceClient>, id: string) {
+  return db.from("products").select(catalogFields).eq("id", id).maybeSingle();
+}
+
+async function catalog(db: ReturnType<typeof getServiceClient>) {
+  const products = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db.from("products").select(catalogFields)
+      .order("name").order("id").range(offset, offset + pageSize - 1);
+    if (error) return fail();
+    products.push(...data.map(product => ({
+      id: product.id, name: product.name, slug: product.slug, shipping: readShippingSpec(product.dimensions, null),
+    })));
+    if (data.length < pageSize) break;
+  }
+  return NextResponse.json({ products }, { headers: { "Cache-Control": "no-store" } });
+}
+
+async function optionFields(db: ReturnType<typeof getServiceClient>, fields: Omit<z.infer<typeof option>, "kind" | "level">) {
+  if (!fields.catalog_product_id) return fields;
+  const { data, error } = await findProduct(db, fields.catalog_product_id);
+  if (error) return fail();
+  if (!data) return NextResponse.json({ error: "El producto del catálogo ya no existe." }, { status: 400 });
+  return { ...fields, product_name: data.name, variety: null, weight_g: null, length_cm: null, width_cm: null, height_cm: null };
+}
+
+export async function GET(request?: Request) {
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
   const db = getServiceClient();
+  if (request && new URL(request.url).searchParams.has("catalogo")) return catalog(db);
   const { data, error } = await db.from("order_gift_options").select("*").order("product_name").order("id");
   if (error) return fail();
 
@@ -80,8 +117,11 @@ export async function POST(request: Request) {
   const parsed = option.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return invalid();
   const { kind, level, ...fields } = parsed.data;
-  const { error } = await getServiceClient().from("order_gift_options").insert({
-    ...fields, is_active: false,
+  const db = getServiceClient();
+  const resolved = await optionFields(db, fields);
+  if (resolved instanceof Response) return resolved;
+  const { error } = await db.from("order_gift_options").insert({
+    ...resolved, is_active: false,
     threshold: kind === "gift" ? level : null, points_cost: kind === "reward" ? level : null,
   });
   return error ? fail() : NextResponse.json({ success: true }, { status: 201 });
@@ -96,6 +136,19 @@ export async function PATCH(request: Request) {
   const db = getServiceClient();
   const status = z.object({ id: idSchema, is_active: z.boolean() }).strict().safeParse(body);
   if (status.success) {
+    if (status.data.is_active) {
+      const { data: saved, error: lookupError } = await db.from("order_gift_options")
+        .select("catalog_product_id").eq("id", id.data).maybeSingle();
+      if (lookupError) return fail();
+      if (!saved) return missing();
+      if (saved.catalog_product_id) {
+        const { data: product, error: productError } = await findProduct(db, saved.catalog_product_id);
+        if (productError) return fail();
+        if (!readShippingSpec(product?.dimensions, null)) {
+          return NextResponse.json({ error: "Completá el peso y las medidas en Productos antes de activar." }, { status: 400 });
+        }
+      }
+    }
     const { data, error } = await db.from("order_gift_options").update({ is_active: status.data.is_active })
       .eq("id", id.data).select("id").maybeSingle();
     return error ? fail() : data ? NextResponse.json({ success: true }) : missing();
@@ -104,9 +157,23 @@ export async function PATCH(request: Request) {
   const parsed = option.safeParse(body);
   if (!parsed.success) return invalid();
   const { kind, level, ...fields } = parsed.data;
+  const resolved = await optionFields(db, fields);
+  if (resolved instanceof Response) return resolved;
+  if (fields.catalog_product_id) {
+    const { data: saved, error } = await db.from("order_gift_options")
+      .select("catalog_product_id,is_active").eq("id", id.data).maybeSingle();
+    if (error) return fail();
+    if (!saved) return missing();
+    if (saved.catalog_product_id && saved.catalog_product_id !== fields.catalog_product_id) {
+      return NextResponse.json({ error: "Creá otra opción para un producto distinto." }, { status: 400 });
+    }
+    if (!saved.catalog_product_id && saved.is_active) {
+      return NextResponse.json({ error: "Pausá la opción antes de vincularla al catálogo." }, { status: 400 });
+    }
+  }
   // Preserve the kind so existing orders keep counting against the option.
   const query = db.from("order_gift_options").update({
-    ...fields, threshold: kind === "gift" ? level : null, points_cost: kind === "reward" ? level : null,
+    ...resolved, threshold: kind === "gift" ? level : null, points_cost: kind === "reward" ? level : null,
   }).eq("id", id.data);
   const { data, error } = await (kind === "gift" ? query.is("points_cost", null) : query.is("threshold", null))
     .select("id").maybeSingle();

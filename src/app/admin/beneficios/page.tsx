@@ -9,17 +9,25 @@ import { ORDER_GIFT_THRESHOLDS, PRODUCT_REWARD_LEVELS } from "@/lib/commerce/loy
 type Option = {
   id: string;
   product_name: string;
+  catalog_product_id?: string | null;
   variety: string | null;
   image_url?: string | null;
   threshold: number | null;
   points_cost: number | null;
   units: number;
   available: number;
-  weight_g: number;
-  length_cm: number;
-  width_cm: number;
-  height_cm: number;
+  weight_g: number | null;
+  length_cm: number | null;
+  width_cm: number | null;
+  height_cm: number | null;
   is_active: boolean;
+};
+
+type CatalogProduct = {
+  id: string;
+  name: string;
+  slug: string;
+  shipping: { weightG: number; dimensions: [number, number, number] } | null;
 };
 
 const endpoint = "/api/admin/beneficios";
@@ -30,6 +38,8 @@ const dimensions = [
 
 export default function AdminBenefitsPage() {
   const [items, setItems] = useState<Option[]>([]);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [productId, setProductId] = useState("");
   const [editing, setEditing] = useState<Option | null>(null);
   const [kind, setKind] = useState<"gift" | "reward">("gift");
   const [image, setImage] = useState("");
@@ -48,11 +58,22 @@ export default function AdminBenefitsPage() {
   }
 
   useEffect(() => {
+    async function loadCatalog() {
+      const response = await fetch(endpoint + "?catalogo", { cache: "no-store" });
+      if (!response.ok) throw new Error("No pudimos cargar el catálogo de productos.");
+      const result = await response.json();
+      setProducts(result.products);
+    }
+    const refreshCatalog = () => { void loadCatalog().catch((err: Error) => setError(err.message)); };
+    refreshCatalog();
+    window.addEventListener("focus", refreshCatalog);
     refresh().catch((err: Error) => setError(err.message)).finally(() => setLoading(false));
+    return () => window.removeEventListener("focus", refreshCatalog);
   }, []);
 
   function selectOption(option: Option | null) {
     setEditing(option);
+    setProductId(option?.catalog_product_id ?? "");
     setImage(option?.image_url ?? "");
     setKind(option?.points_cost != null ? "reward" : "gift");
     setFormVersion(version => version + 1);
@@ -99,12 +120,16 @@ export default function AdminBenefitsPage() {
     const form = new FormData(event.currentTarget);
     await mutate(editing ? "PATCH" : "POST", {
       id: editing?.id, kind, image_url: image || null, level: Number(form.get("level")),
-      product_name: form.get("product_name"), variety: String(form.get("variety") ?? "").trim() || null,
-      units: Number(form.get("units")), weight_g: Number(form.get("weight_g")),
-      length_cm: Number(form.get("length_cm")), width_cm: Number(form.get("width_cm")), height_cm: Number(form.get("height_cm")),
+      units: Number(form.get("units")),
+      ...(productId ? { catalog_product_id: productId } : {
+        product_name: form.get("product_name"), variety: String(form.get("variety") ?? "").trim() || null,
+        weight_g: Number(form.get("weight_g")), length_cm: Number(form.get("length_cm")),
+        width_cm: Number(form.get("width_cm")), height_cm: Number(form.get("height_cm")),
+      }),
     }, editing ? "Cambios guardados." : "Borrador guardado.", () => selectOption(null));
   }
 
+  const selectedProduct = products.find(product => product.id === productId);
   const levels = kind === "gift" ? ORDER_GIFT_THRESHOLDS : PRODUCT_REWARD_LEVELS;
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
@@ -127,13 +152,29 @@ export default function AdminBenefitsPage() {
               {levels.map(level => <option key={level} value={level}>{kind === "gift" ? `$${format.format(level)}` : `${format.format(level)} puntos`}</option>)}
             </select>
           </label>
+          <label className="grid gap-1">Producto del catálogo
+            <select className="rounded-md border bg-background p-2" value={productId}
+              required={!editing} disabled={Boolean(editing?.catalog_product_id)}
+              onChange={event => setProductId(event.target.value)}>
+              <option value="">{editing ? "Conservar datos de la opción existente" : "Elegí un producto"}</option>
+              {products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.slug}</option>)}
+            </select>
+          </label>
+          {selectedProduct && <div className="space-y-1 text-sm">
+            {selectedProduct.shipping
+              ? <p>{format.format(selectedProduct.shipping.weightG)} g · {selectedProduct.shipping.dimensions.map(value => format.format(value)).join(" × ")} cm</p>
+              : <p>Podés guardar el borrador. Completá el peso y las medidas del producto antes de activar.</p>}
+            <a className="underline" href={`/admin/products/edit/${selectedProduct.id}`} target="_blank" rel="noopener noreferrer">Editar ficha del producto</a>
+          </div>}
+          {editing && !productId && <>
           <label className="grid gap-1">Nombre <Input name="product_name" required maxLength={120} defaultValue={editing?.product_name} /></label>
           <label className="grid gap-1">Variante (opcional) <Input name="variety" maxLength={120} defaultValue={editing?.variety ?? ""} /></label>
-          <label className="grid gap-1">Unidades asignadas <Input type="number" name="units" required min="0" defaultValue={editing?.units ?? 0} /></label>
-          <label className="grid gap-1">Peso del producto con envase (g) <Input type="number" name="weight_g" required min="1" defaultValue={editing?.weight_g} /></label>
+          <label className="grid gap-1">Peso del producto con envase (g) <Input type="number" name="weight_g" required min="1" defaultValue={editing?.weight_g ?? ""} /></label>
           {dimensions.map(([field, label]) => <label key={field} className="grid gap-1">{label}
-            <Input type="number" name={field} required min="0.01" step="any" defaultValue={editing?.[field]} />
+            <Input type="number" name={field} required min="0.01" step="any" defaultValue={editing?.[field] ?? ""} />
           </label>)}
+          </>}
+          <label className="grid gap-1">Unidades asignadas <Input type="number" name="units" required min="0" defaultValue={editing?.units ?? 0} /></label>
         </fieldset>
         <div className="space-y-2">
           {image && <img src={image} alt="Vista previa de la foto" className="size-24 rounded-md object-cover" />}
@@ -150,7 +191,7 @@ export default function AdminBenefitsPage() {
           {image && <Button type="button" variant="outline" disabled={busy || uploading} onClick={() => setImage("")}>Quitar foto</Button>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy || uploading}>{editing ? "Guardar cambios" : "Guardar como borrador"}</Button>
+          <Button type="submit" disabled={busy || uploading || (!editing && !productId)}>{editing ? "Guardar cambios" : "Guardar como borrador"}</Button>
           {editing && <Button type="button" variant="outline" disabled={busy || uploading} onClick={() => selectOption(null)}>Cancelar edición</Button>}
         </div>
       </form>
