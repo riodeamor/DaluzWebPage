@@ -7,6 +7,7 @@ vi.mock("@/lib/auth/helpers", () => ({
 }));
 
 import { GET, PATCH, POST } from "./route";
+import { rewardShipment } from "@/lib/commerce/order-gifts";
 
 const id = "00000000-0000-0000-0000-000000000001";
 const gift = { kind: "gift", level: 45000, product_name: "Muestra", variety: null,
@@ -86,4 +87,42 @@ it("rejects files labeled WebP whose content is not WebP", async () => {
   const response = await POST(new Request("https://example.test/api/admin/beneficios", { method: "POST", body: form }));
   expect(response.status).toBe(400);
   expect(mock.service).not.toHaveBeenCalled();
+});
+
+it("saves a linked draft with zero units before measurements are entered", async () => {
+  const catalogProduct = { id, name: "Agni", dimensions: null };
+  mock.from.mockImplementation(table => table === "products"
+    ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: catalogProduct }) }) }) }
+    : { insert: async (fields: unknown) => { mock.insert(fields); return {}; } });
+
+  expect((await POST(request({ kind: "gift", level: 88000, catalog_product_id: id, units: 0 }))).status).toBe(201);
+  expect(mock.insert).toHaveBeenCalledWith(expect.objectContaining({
+    catalog_product_id: id, product_name: "Agni", is_active: false, threshold: 88000,
+    units: 0, weight_g: null, length_cm: null, width_cm: null, height_cm: null,
+  }));
+});
+
+it("blocks activation without catalog measurements and reads updated measurements for shipping", async () => {
+  const product = { dimensions: null as object | null };
+  const entry = { id, catalog_product_id: id, product_name: "Serena", variety: null,
+    weight_g: null, length_cm: null, width_cm: null, height_cm: null };
+  mock.from.mockImplementation(table => {
+    const query = {
+      select: () => query, eq: () => query,
+      maybeSingle: async () => ({ data: table === "products" ? product : entry }),
+      update: (fields: unknown) => { mock.update(fields); return query; },
+    };
+    return query;
+  });
+
+  expect((await PATCH(request({ id, is_active: true }))).status).toBe(400);
+  expect(mock.update).not.toHaveBeenCalled();
+
+  product.dimensions = { length_cm: 10, width_cm: 4, height_cm: 5, shipping_weights: { total_g: 90 } };
+  expect((await PATCH(request({ id, is_active: true }))).status).toBe(200);
+  expect((await rewardShipment(mock.service(), entry)).parcelProduct?.dimensions).toEqual(product.dimensions);
+
+  product.dimensions = { ...product.dimensions, shipping_weights: { total_g: 105 } };
+  expect((await rewardShipment(mock.service(), entry)).parcelProduct?.dimensions)
+    .toMatchObject({ shipping_weights: { total_g: 105 } });
 });

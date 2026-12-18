@@ -21,6 +21,6 @@ export async function resolveStandaloneRewards(db: SupabaseClient, ids: readonly
   return {
     points, preparationPoints: STANDALONE_REDEMPTION_FEE,
     rewards: selected.map(option => ({ product: option.product_name, variety: option.variety, points: option.points_cost })),
-    shipments: selected.map(option => rewardShipment(option)),
+    shipments: await Promise.all(selected.map(option => rewardShipment(db, option))),
   };
 }

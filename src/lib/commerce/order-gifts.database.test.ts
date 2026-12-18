@@ -28,6 +28,18 @@ it("reserves only one available gift at the qualifying post-discount level", asy
         ('${special}', 88000, 'Dúo', 'Lavanda', 1, 8, 5, 4, 150, true);
     `);
 
+    await db.exec("CREATE TABLE public.products (id uuid PRIMARY KEY)");
+    await db.exec(readFileSync("supabase/migrations/20261218000000_link_benefits_to_catalog.sql", "utf8"));
+    await db.query("INSERT INTO public.products VALUES ($1)", [small]);
+    await db.query(
+      "INSERT INTO public.order_gift_options (catalog_product_id, threshold, product_name) VALUES ($1, 88000, 'Borrador')",
+      [small],
+    );
+    expect((await db.query("SELECT product_name FROM public.available_order_gifts()")).rows)
+      .toEqual(expect.not.arrayContaining([{ product_name: "Borrador" }]));
+    await expect(db.exec("INSERT INTO public.order_gift_options (threshold, product_name) VALUES (88000, 'Incompleto')"))
+      .rejects.toThrow("order_gift_options_shipping_source_check");
+
     async function reserve(orderId: string, giftId: string) {
       const { rows } = await db.query<{ reserved: boolean }>(
         "SELECT public.reserve_order_gift($1, $2) AS reserved", [orderId, giftId],
