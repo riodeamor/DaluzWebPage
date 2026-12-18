@@ -6,6 +6,7 @@ import type { CartItem } from "@/lib/services/checkout.service";
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   threshold: "5000",
+  zone: { id: "zone1", name: "Córdoba", is_active: true, regional_rate: 500 as number | null, carrier_id: null },
   existingOrder: null as Record<string, unknown> | null,
   dbError: null as Record<string, unknown> | null,
   coupon: null as Record<string, unknown> | null,
@@ -38,7 +39,7 @@ vi.mock("@/lib/auth/helpers", () => {
           return builder;
         },
         maybeSingle: async () => ({ data: table === "system_config" ? { config_value: mocks.threshold, category: "ecommerce", value_type: "number", is_sensitive: false } : mocks.existingOrder, error: mocks.dbError }),
-        single: async () => ({ data: table === "coupons" ? mocks.coupon : { id: "zone1", name: "Córdoba", is_active: true, regional_rate: 500, carrier_id: null }, error: null }),
+        single: async () => ({ data: table === "coupons" ? mocks.coupon : mocks.zone, error: null }),
         then: (resolve: (result: unknown) => unknown) => resolve({ data: null, error: null }),
       };
       return builder;
@@ -105,6 +106,7 @@ function expectNoOrder() {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.threshold = "5000";
+  mocks.zone = { ...mocks.zone, is_active: true, regional_rate: 500 };
   mocks.existingOrder = null; mocks.dbError = null; mocks.coupon = null; mocks.couponAvailable = true; mocks.reserveError = null;
   mocks.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "coupon_available" ? mocks.couponAvailable : null, error: name === "reserve_order_coupon" ? mocks.reserveError : null }));
   mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
@@ -122,6 +124,38 @@ beforeEach(() => {
 });
 
 describe("POST /api/checkout catalog validation", () => {
+
+  describe.each(["mercadopago", "bank_transfer"])("regional shipping with %s", (method) => {
+    it.each([
+      { is_active: false, regional_rate: 500 },
+      { is_active: true, regional_rate: null },
+    ])("rejects an unavailable rate before creating an order", async (zone) => {
+      mocks.zone = { ...mocks.zone, ...zone };
+      mocks.threshold = "1000";
+
+      const response = await POST(request(method));
+
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toContain("tarifa");
+      expectNoOrder();
+    });
+
+    it("uses the same total as the cart when a rate is available", async () => {
+      const quoteResponse = await quoteCart(new NextRequest("http://localhost/api/cart/quote", {
+        method: "POST",
+        body: JSON.stringify({ items: [item], postalCode: customerInfo.postalCode, paymentMethod: method }),
+      }));
+      expect(quoteResponse.status).toBe(200);
+      const { quote } = await quoteResponse.json();
+      expect(quote).toMatchObject({ shipping: 500, total: method === "bank_transfer" ? 2300 : 2500 });
+
+      const response = await POST(request(method, [item], { expectedTotal: quote.total }));
+
+      expect(response.status).toBe(200);
+      expect(mocks.createOrder.mock.calls[0][4]).toMatchObject({ shipping: quote.shipping, total: quote.total });
+    });
+  });
+
   it.each(["mercadopago", "bank_transfer"])("rejects tampered prices before writing for %s", async (method) => {
     const response = await POST(request(method, [{ ...item, price: 1 }]));
     expect(response.status).toBe(409);
