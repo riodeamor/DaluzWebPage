@@ -86,11 +86,11 @@ async function optionFields(db: ReturnType<typeof getServiceClient>, fields: Omi
   return { ...fields, product_name: data.name, variety: null, weight_g: null, length_cm: null, width_cm: null, height_cm: null };
 }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
   const db = getServiceClient();
-  if (request && new URL(request.url).searchParams.has("catalogo")) return catalog(db);
+  if (new URL(request.url).searchParams.has("catalogo")) return catalog(db);
   const { data, error } = await db.from("order_gift_options").select("*").order("product_name").order("id");
   if (error) return fail();
 
