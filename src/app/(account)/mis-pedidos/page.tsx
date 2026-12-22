@@ -59,7 +59,7 @@ export default function OrdersPage() {
   const router = useRouter();
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
   const [media, setMedia] = useState<{
-    reviewPhotoPoints: number; storyPoints: number;
+    reviewPhotoPoints: number; storyPoints: number; settingsUnavailable?: boolean;
     submissions: { product_id: string; mission: string; status: "pending" | "approved" | "rejected" }[];
   } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -196,6 +196,7 @@ export default function OrdersPage() {
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-azul-profundo">Mis Pedidos</h1>
+        {media?.settingsUnavailable && <p role="status">No pudimos consultar las misiones. Intentá nuevamente.</p>}
         <p className="text-[#16345F]">
           Revisa el estado y detalles de todos tus pedidos
         </p>

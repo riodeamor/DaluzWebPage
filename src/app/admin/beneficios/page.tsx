@@ -1,5 +1,7 @@
 "use client";
 
+import MissionPointsForm from "./MissionPointsForm";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { compressImage } from "@/lib/media/compress-image";
 import { Button } from "@/components/ui/button";
@@ -137,6 +139,7 @@ export default function AdminBenefitsPage() {
       <p>Prepará opciones para el catálogo de beneficios. La publicación para clientes se habilita por separado.</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      <MissionPointsForm />
       <form key={formVersion} onSubmit={save} className="space-y-4 rounded-lg border p-4" id="benefit-option">
         <h2 className="font-semibold">{editing ? "Editar opción" : "Nueva opción"}</h2>
         <fieldset disabled={busy || uploading} className="grid gap-3 sm:grid-cols-2">

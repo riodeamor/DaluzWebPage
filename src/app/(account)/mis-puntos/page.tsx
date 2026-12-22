@@ -1,3 +1,4 @@
+import { readMissionPoints } from "@/lib/commerce/mission-points.server";
 import Link from "next/link";
 import PointRewardPicker from "./PointRewardPicker";
 import { availablePointRewards } from "@/lib/commerce/order-gifts";
@@ -12,7 +13,8 @@ export default async function MisPuntosPage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/login?redirect=/mis-puntos");
 
-  const missions = configuredLoyaltyMissions();
+  const missionPoints = await readMissionPoints().catch(() => null);
+  const missions = missionPoints ? configuredLoyaltyMissions(missionPoints) : [];
   const [{ data, error }, { data: awards }] = await Promise.all([
     db.rpc("purchase_loyalty_balance"),
     missions.length > 0 ? db.from("loyalty_mission_awards").select("mission, points") : Promise.resolve({ data: [] }),
@@ -33,6 +35,7 @@ export default async function MisPuntosPage() {
           : <p className="text-2xl"><strong>{format.format(points)} puntos</strong> disponibles</p>}
         <p>Sumás 1 punto por cada $220 pagados en productos. Los puntos se acreditan cuando el pedido ya está pagado y entregado.</p>
       </div>
+      {!missionPoints && <p role="status">No pudimos consultar las misiones. Intentá nuevamente.</p>}
       {missions.length > 0 && <section className="space-y-3" aria-labelledby="loyalty-missions">
         <h2 id="loyalty-missions" className="text-xl">Misiones</h2>
         <ul className="grid gap-3 sm:grid-cols-2">
