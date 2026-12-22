@@ -1,8 +1,9 @@
+import { readMissionPoints } from "@/lib/commerce/mission-points.server";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createServiceRoleClient } from "@/utils/supabase/server";
-import { evidenceImageType, LOYALTY_MEDIA_BUCKET, mediaMissionPoints } from "@/lib/commerce/loyalty-media";
+import { evidenceImageType, LOYALTY_MEDIA_BUCKET } from "@/lib/commerce/loyalty-media";
 
 export async function POST(request: Request) {
   const { data: { user } } = await (await createClient()).auth.getUser();
@@ -14,7 +15,9 @@ export async function POST(request: Request) {
   if (!orderId.success || !productId.success || !mission.success) {
     return NextResponse.json({ message: "Datos de misión inválidos." }, { status: 400 });
   }
-  const points = mediaMissionPoints(mission.data);
+  const missionPoints = await readMissionPoints().catch(() => null);
+  if (!missionPoints) return NextResponse.json({ message: "No pudimos consultar el puntaje. Intentá nuevamente." }, { status: 503 });
+  const points = missionPoints[mission.data];
   if (!points) return NextResponse.json({ message: "La misión todavía no está disponible." }, { status: 404 });
   const photo = form?.get("photo");
   const file = photo instanceof Blob && photo.size > 0 ? photo : null;

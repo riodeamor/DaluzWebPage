@@ -103,7 +103,7 @@ export async function GET(
       : 0;
 
     const reviewIds = (reviews ?? []).map(review => review.id);
-    const photos = reviewIds.length && process.env.DALUZ_LOYALTY_REVIEW_PHOTO_POINTS
+    const photos = reviewIds.length
       ? (await supabase.from("loyalty_media_submissions").select("id,review_id")
           .eq("mission", "review_photo").eq("status", "approved").in("review_id", reviewIds)).data
       : null;

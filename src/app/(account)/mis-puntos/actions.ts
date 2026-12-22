@@ -1,15 +1,18 @@
 "use server";
 
+import { readMissionPoints } from "@/lib/commerce/mission-points.server";
+
 import { createClient, createServiceRoleClient } from "@/utils/supabase/server";
 import { configuredLoyaltyMissions } from "@/lib/commerce/loyalty-missions";
 import { revalidatePath } from "next/cache";
 
 export async function claimMission(_state: string, formData: FormData): Promise<string> {
-  const mission = configuredLoyaltyMissions().find(option => option.id === formData.get("mission"));
-  if (!mission) return "Esta misión todavía no está disponible.";
-
   const { data: { user } } = await (await createClient()).auth.getUser();
   if (!user) return "Iniciá sesión para sumar tus puntos.";
+  const points = await readMissionPoints().catch(() => null);
+  if (!points) return "No pudimos consultar el puntaje. Intentá nuevamente.";
+  const mission = configuredLoyaltyMissions(points).find(option => option.id === formData.get("mission"));
+  if (!mission) return "Esta misión todavía no está disponible.";
 
   const { data, error } = await createServiceRoleClient().rpc("claim_loyalty_mission", {
     p_user_id: user.id, p_mission: mission.id, p_points: mission.points,
