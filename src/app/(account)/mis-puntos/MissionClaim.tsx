@@ -5,7 +5,7 @@ import { claimMission } from "./actions";
 
 function ClaimButton() {
   const { pending } = useFormStatus();
-  return <button type="submit" disabled={pending} className="rounded border border-current px-3 py-1.5">
+  return <button type="submit" disabled={pending} className="daluz-benefit-action">
     {pending ? "Revisando…" : "Acreditar puntos"}
   </button>;
 }

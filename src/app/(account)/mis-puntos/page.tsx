@@ -27,9 +27,9 @@ export default async function MisPuntosPage() {
   const format = new Intl.NumberFormat("es-AR");
 
   return (
-    <section className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+    <section className="daluz-benefits mx-auto max-w-4xl space-y-7 px-4 py-8 sm:py-12">
       <h1 className="text-3xl">Mis puntos</h1>
-      <div className="space-y-2 rounded-xl bg-[#4a0d10] p-6 text-[#fff2e9]">
+      <div className="commerce-panel daluz-benefits__balance space-y-2 p-5 sm:p-7">
         {points === null
           ? <p>Por ahora no pudimos consultar tu saldo.</p>
           : <p className="text-2xl"><strong>{format.format(points)} puntos</strong> disponibles</p>}
@@ -42,10 +42,10 @@ export default async function MisPuntosPage() {
           {missions.map(mission => {
             const earned = (awards ?? []).filter(award => award.mission === mission.id)
               .reduce((total, award) => total + award.points, 0);
-            return <li key={mission.id} className="space-y-2 rounded-lg border border-[#7d1d2b]/30 p-4">
+            return <li key={mission.id} className="daluz-benefit-card space-y-2 p-4">
               <h3>{mission.title}</h3>
               <p>{mission.description}</p>
-              <span className="block text-sm">+{mission.points} puntos{mission.id === "purchase_review" ? " por producto" : ""}</span>
+              <span className="daluz-benefit-tag">+{mission.points} puntos{mission.id === "purchase_review" ? " por producto" : ""}</span>
               {earned > 0 && <span className="block text-sm">{earned} puntos acreditados</span>}
               {mission.id === "profile_photo" && !earned && <Link className="underline" href="/perfil">Ir a mi perfil</Link>}
               {(mission.id === "purchase_review" || !earned) && <MissionClaim mission={mission.id} />}
@@ -53,27 +53,5 @@ export default async function MisPuntosPage() {
           })}
         </ul>
       </section>}
-      <h2 className="text-xl">Canjes por puntos</h2>
-      {rewards.length > 0 && points !== null
-        ? <PointRewardPicker options={rewards.sort((a, b) => a.points_cost - b.points_cost).map(
-            ({ id, product_name, variety, points_cost, image_url }) => ({ id, product_name, variety, points_cost, image_url }),
-          )} balance={points} standaloneEnabled={process.env.DALUZ_STANDALONE_POINT_REWARDS === "1"} />
-        : <p>El catálogo de productos para canjear está en preparación.</p>}
-      {nextPreview !== undefined && points !== null && (
-        <p>Te faltan {format.format(nextPreview - points)} puntos para el próximo nivel previsto.</p>
-      )}
-      <ul className="flex flex-wrap gap-2">
-        {PRODUCT_REWARD_LEVELS.map(level => (
-          <li key={level} className="rounded-lg border border-[#7d1d2b]/30 px-3 py-2">
-            {format.format(level)} puntos
-          </li>
-        ))}
-      </ul>
-      <h2 className="text-xl">Regalos por monto en preparación</h2>
-      <p>
-        Un detalle desde ${format.format(ORDER_GIFT_THRESHOLDS[0])} o un regalo especial desde ${format.format(ORDER_GIFT_THRESHOLDS[1])}.
-        Se toma el subtotal de productos después del cupón y antes de la transferencia.
-      </p>
-    </section>
-  );
-}
+      <section className="space-y-3" aria-labelledby="loyalty-rewards">
+      <h2 id="loyalty-rewards" className="text-xl">Canjes por puntos</h2>

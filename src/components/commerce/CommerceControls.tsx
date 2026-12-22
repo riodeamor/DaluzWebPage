@@ -1,4 +1,5 @@
 "use client";
+import { Gift } from "lucide-react";
 import ShippingCoordinationNotice from "./ShippingCoordinationNotice";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
@@ -62,7 +63,7 @@ export default function CommerceControls({ quote, error, pending, shippingToCoor
       </label>)}
     </fieldset> : null}
     {!standalone && pointRewardId && !pending && (
-      <section className="space-y-2" aria-label="Canje por puntos">
+      <section className="daluz-cart-benefit space-y-2" aria-label="Canje por puntos">
         {quote?.pointReward?.imageUrl && <img src={quote.pointReward.imageUrl} alt="" className="size-16 rounded-md object-cover" />}
         {quote?.pointReward && <p><strong>Canje con puntos</strong> · {quote.pointReward.product}
           {quote.pointReward.variety && ` · ${quote.pointReward.variety}`} · {quote.pointReward.points.toLocaleString("es-AR")} puntos</p>}
@@ -70,9 +71,10 @@ export default function CommerceControls({ quote, error, pending, shippingToCoor
       </section>
     )}
     {!pending && !error && quote?.orderGifts && (
-      <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Regalo por monto">
+      <section className="daluz-cart-benefit space-y-2" aria-label="Regalo por monto">
+        <h3 className="daluz-cart-benefit__heading"><Gift size={17} aria-hidden="true" /> Regalos por monto</h3>
         {quote.orderGifts.next !== null && (
-          <p>Sumá {money(quote.orderGifts.missing)} en productos para elegir {quote.orderGifts.next === 88_000 ? "un regalo especial" : "un detalle"}.</p>
+          <p>Sumá <strong>{money(quote.orderGifts.missing)}</strong> en productos para elegir {quote.orderGifts.next === 88_000 ? "un regalo especial" : "un detalle"}.</p>
         )}
         {quote.orderGifts.options.length > 0 && (
           <>
@@ -81,9 +83,9 @@ export default function CommerceControls({ quote, error, pending, shippingToCoor
               {quote.orderGifts.options.map(option => (
                 <li key={option.id} className="min-w-32 shrink-0 snap-start">
                   <button type="button" aria-pressed={orderGiftId === option.id}
-                    className="rounded border border-[#fff2e9]/40 px-3 py-2 text-left aria-pressed:bg-[#fff2e9] aria-pressed:text-[#4a0d10]"
+                    className="daluz-cart-benefit__choice h-full w-full text-left"
                     onClick={() => setOrderGiftId(option.id)}>
-                    {option.imageUrl && <img src={option.imageUrl} alt="" loading="lazy" className="mb-1 size-16 rounded-md object-cover" />}
+                    {option.imageUrl && <img src={option.imageUrl} alt="" loading="lazy" className="mb-2 aspect-square w-full max-w-24 rounded-md object-cover" />}
                     {option.product}{option.variety && <span className="block">{option.variety}</span>}
                   </button>
                 </li>
@@ -97,7 +99,7 @@ export default function CommerceControls({ quote, error, pending, shippingToCoor
       <button type="button" onClick={() => setOrderGiftId("")} className="underline">Quitar regalo</button>
     )}
     {includePostal && !pending && !error && !quote?.orderGifts && quote?.giftPreview && (
-      <section className="space-y-2 rounded-lg border border-[#fff2e9]/30 p-3" aria-label="Vista previa de regalos">
+      <section className="daluz-cart-benefit space-y-2" aria-label="Vista previa de regalos">
         <strong>Regalos por monto · vista previa</strong>
         {quote.giftPreview.reached !== null && (
           <p>Alcanzaste el {quote.giftPreview.reached === 88_000 ? "nivel de regalo especial" : "nivel de detalle"}.</p>
@@ -121,13 +123,13 @@ export default function CommerceControls({ quote, error, pending, shippingToCoor
       {!!quote?.loyalty?.applied && <p>Descuento por puntos: −{money(quote.loyalty.applied * 10)}</p>}
       {quote && quote.transferDiscount > 0 && <p>Descuento por transferencia: −{money(quote.transferDiscount)}</p>}
       {!pending && !error && missingForFreeShipping > 0 && quote?.shipping !== 0 && (
-        <p>Te faltan <strong>{money(missingForFreeShipping)}</strong> en productos para el envío gratis con esta opción.</p>
+        <p className="daluz-cart-benefit mt-2">Te faltan <strong>{money(missingForFreeShipping)}</strong> en productos para el envío gratis con esta opción.</p>
       )}
       {!pending && !error && user && estimatedPoints > 0 && (
-        <p>Con este subtotal sumarías <strong>{estimatedPoints} {estimatedPoints === 1 ? "punto" : "puntos"}</strong> al completar tu compra.</p>
+        <p className="daluz-cart-benefit mt-2">Con este subtotal sumarías <strong>{estimatedPoints} {estimatedPoints === 1 ? "punto" : "puntos"}</strong> al completar tu compra.</p>
       )}
       {quote && !quote.deliveryOptions && quote.shipping !== null && <p>Envío · {quote.zoneName}{quote.carrierName ? ` · ${quote.carrierName}` : ""}: {quote.shipping === 0 ? "Gratis" : money(quote.shipping)}</p>}
-      {quote?.shipping === 0 && <p className="font-semibold">¡Tenés envío gratis!</p>}
+      {quote?.shipping === 0 && <p className="daluz-cart-benefit mt-2 font-semibold">¡Tenés envío gratis!</p>}
       {quote && quote.shipping === null && !shippingToCoordinate && <p>{quote.deliveryOptions
         ? "Elegí una opción para calcular el total."
         : "Ingresá el código postal para conocer el envío y el total final."}</p>}
