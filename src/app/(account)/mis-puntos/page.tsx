@@ -21,7 +21,8 @@ export default async function MisPuntosPage() {
   ]);
   const points = error ? null : Number(data ?? 0);
   const nextPreview = points === null ? undefined : PRODUCT_REWARD_LEVELS.find(level => level > points);
-  const rewards = process.env.DALUZ_POINT_REWARDS === "1"
+  const rewardsEnabled = process.env.DALUZ_POINT_REWARDS === "1";
+  const rewards = rewardsEnabled
     ? await availablePointRewards(createServiceRoleClient())
     : [];
   const format = new Intl.NumberFormat("es-AR");
@@ -55,3 +56,29 @@ export default async function MisPuntosPage() {
       </section>}
       <section className="space-y-3" aria-labelledby="loyalty-rewards">
       <h2 id="loyalty-rewards" className="text-xl">Canjes por puntos</h2>
+      {rewards.length > 0 && points !== null
+        ? <PointRewardPicker options={rewards.sort((a, b) => a.points_cost - b.points_cost).map(
+            ({ id, product_name, variety, points_cost, image_url }) => ({ id, product_name, variety, points_cost, image_url }),
+          )} balance={points} standaloneEnabled={process.env.DALUZ_STANDALONE_POINT_REWARDS === "1"} />
+        : <p>El catálogo de productos para canjear está en preparación.</p>}
+      {nextPreview !== undefined && points !== null && (
+        <p>Te faltan {format.format(nextPreview - points)} puntos para el próximo nivel previsto.</p>
+      )}
+      <ul className="flex flex-wrap gap-2">
+        {PRODUCT_REWARD_LEVELS.map(level => (
+          <li key={level} className="daluz-benefit-tag">
+            {format.format(level)} puntos
+          </li>
+        ))}
+      </ul>
+      </section>
+      <section className="daluz-benefit-card space-y-2 p-4" aria-labelledby="loyalty-order-gifts">
+      <h2 id="loyalty-order-gifts" className="text-xl">Regalos por monto en preparación</h2>
+      <p>
+        Un detalle desde ${format.format(ORDER_GIFT_THRESHOLDS[0])} o un regalo especial desde ${format.format(ORDER_GIFT_THRESHOLDS[1])}.
+        Se toma el subtotal de productos después del cupón y antes de la transferencia.
+      </p>
+      </section>
+    </section>
+  );
+}
