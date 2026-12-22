@@ -3621,7 +3621,7 @@ a:focus-visible .product-card-title { color: #97000D !important; }
 }
 
 .commerce-primary,
-.checkout-page .commerce-controls button {
+.checkout-page .commerce-controls button:not(.daluz-cart-benefit__choice) {
   background: #97000d;
   color: #fff2e9;
   border-radius: 0 15px;
@@ -3629,7 +3629,7 @@ a:focus-visible .product-card-title { color: #97000D !important; }
 }
 
 .commerce-primary:hover,
-.checkout-page .commerce-controls button:hover {
+.checkout-page .commerce-controls button:not(.daluz-cart-benefit__choice):hover {
   background: #670b16;
 }
 
@@ -3670,4 +3670,109 @@ a:focus-visible .product-card-title { color: #97000D !important; }
 
 .checkout-terms-error {
   border-color: #ffd4d9;
+}
+
+/* Benefits use the same storefront palette as cart and checkout. */
+.daluz-benefits {
+  color: #4a0d10;
+  font-family: var(--font-montserrat), Montserrat, sans-serif;
+}
+
+.daluz-benefits :is(h1, h2, h3) {
+  color: inherit;
+  font-family: var(--font-title), VELISTA, serif !important;
+}
+
+.daluz-benefits p,
+.daluz-cart-benefit p {
+  font-family: var(--font-montserrat), Montserrat, sans-serif !important;
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.daluz-benefits__balance p:first-child {
+  font-size: 1.125rem;
+}
+
+.daluz-benefits__balance strong {
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+}
+
+.daluz-benefit-card {
+  background: #fff8f3;
+  border: 1px solid #7d1d2b40;
+  border-radius: 0 15px;
+  overflow-wrap: anywhere;
+}
+
+.daluz-benefit-tag {
+  display: inline-block;
+  background: #f5e3db;
+  color: #4a0d10;
+  border-radius: 0 10px;
+  padding: .25rem .6rem;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.daluz-benefit-action {
+  display: inline-block;
+  background: #97000d;
+  color: #fff2e9;
+  border: 1px solid #97000d;
+  border-radius: 0 15px;
+  padding: .5rem .75rem;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.daluz-benefit-action:hover {
+  background: #670b16;
+}
+
+.daluz-benefit-action[aria-pressed="true"] {
+  background: #fff2e9;
+  color: #4a0d10;
+}
+
+.daluz-benefit-action:disabled {
+  opacity: .65;
+}
+
+.daluz-benefits :is(button, a, input):focus-visible,
+.daluz-cart-benefit button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.daluz-cart-benefit {
+  background: #4a0d1090;
+  border: 1px solid #fff2e966;
+  border-radius: 0 15px;
+  color: #fff2e9;
+  padding: .75rem;
+}
+
+.daluz-cart-benefit__heading {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: inherit;
+  font-family: var(--font-title), VELISTA, serif !important;
+  font-size: 1rem;
+}
+
+.daluz-cart-benefit .daluz-cart-benefit__choice {
+  background: #4a0d10;
+  border: 1px solid #fff2e973;
+  border-radius: 0 12px;
+  color: #fff2e9;
+  padding: .625rem;
+  overflow-wrap: anywhere;
+}
+
+.daluz-cart-benefit .daluz-cart-benefit__choice:hover,
+.daluz-cart-benefit .daluz-cart-benefit__choice[aria-pressed="true"] {
+  background: #fff2e9;
+  color: #4a0d10;
 }

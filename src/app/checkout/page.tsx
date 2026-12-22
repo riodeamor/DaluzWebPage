@@ -759,7 +759,7 @@ export default function CheckoutPage() {
                 {quote?.loyalty && quote.loyalty.maximum > 0 && (
                   <label className="block space-y-2">
                     <span className="block">Usá tus puntos por transferencia</span>
-                    <select className="rounded border bg-transparent p-2" value={loyaltyPoints}
+                    <select className="checkout-field w-full min-w-0 rounded border p-2" value={loyaltyPoints}
                       onChange={event => setSelectedLoyaltyPoints(Number(event.target.value))}>
                       <option className="text-black" value={0}>Guardar mis puntos</option>
                       {Array.from({ length: quote.loyalty.maximum / 100 }, (_, index) => (index + 1) * 100).map(points => (
